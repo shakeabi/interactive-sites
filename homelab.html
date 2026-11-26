@@ -1,0 +1,2411 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Two laptops, one drive: a homelab build guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Red+Hat+Mono:wght@400;600&display=swap">
+<style>
+/* ---------- tokens ---------- */
+:root{
+  --bench:#EDF0F2; --paper:#FFFFFF; --ink:#141A20; --ink2:#4A5662; --ink3:#7C8894; --rule:#CDD4DA;
+  --mat:#1F4A7C; --mat-line:rgba(255,255,255,.07); --mat-ink:#EDF3FA; --mat-ink2:#BCD0E6;
+  --tape:#FCFCF8; --tape-mid:#F8E8A6; --tape-hot:#F2C12E; --tape-ink:#15181B;
+  --lap-a:#C9CFD5; --lap-a-ink:#161C22; --lap-a-2:#B4BCC4;
+  --lap-b:#333B44; --lap-b-ink:#EEF1F4; --lap-b-2:#454E58;
+  --link:#1B4F8F; --focus:#1B4F8F;
+  --bad:#A8231B; --warn:#7A5200; --ok:#1C6A40; --info:#1B4F8F;
+  --bad-bg:#FBE8E6; --warn-bg:#FFF3D0; --ok-bg:#E3F2E9; --info-bg:#E6EEF8;
+  --code-bg:#F2F4F6; --code-ink:#18212B; --val:#7A3E00; --val-bg:#FFEFC2;
+  --f:"Archivo","Helvetica Neue",Arial,sans-serif;
+  --fm:"Red Hat Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bench:#161C22; --paper:#1C242C; --ink:#E8EDF1; --ink2:#AEB9C3; --ink3:#7E8A96; --rule:#35414C;
+    --mat:#17385F; --mat-line:rgba(255,255,255,.05); --mat-ink:#E6EEF8; --mat-ink2:#A9C0DA;
+    --lap-a:#AEB6BE; --lap-a-ink:#12171C; --lap-a-2:#99A2AB;
+    --lap-b:#272E36; --lap-b-ink:#EEF1F4; --lap-b-2:#3A434D;
+    --link:#93BEF0; --focus:#93BEF0;
+    --bad:#FF9288; --warn:#F2C12E; --ok:#7FD4A3; --info:#93BEF0;
+    --bad-bg:#3B201E; --warn-bg:#382F14; --ok-bg:#173225; --info-bg:#1A2B40;
+    --code-bg:#12181E; --code-ink:#DDE5EC; --val:#F6D36A; --val-bg:#3A3115;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bench:#161C22; --paper:#1C242C; --ink:#E8EDF1; --ink2:#AEB9C3; --ink3:#7E8A96; --rule:#35414C;
+  --mat:#17385F; --mat-line:rgba(255,255,255,.05); --mat-ink:#E6EEF8; --mat-ink2:#A9C0DA;
+  --lap-a:#AEB6BE; --lap-a-ink:#12171C; --lap-a-2:#99A2AB;
+  --lap-b:#272E36; --lap-b-ink:#EEF1F4; --lap-b-2:#3A434D;
+  --link:#93BEF0; --focus:#93BEF0;
+  --bad:#FF9288; --warn:#F2C12E; --ok:#7FD4A3; --info:#93BEF0;
+  --bad-bg:#3B201E; --warn-bg:#382F14; --ok-bg:#173225; --info-bg:#1A2B40;
+  --code-bg:#12181E; --code-ink:#DDE5EC; --val:#F6D36A; --val-bg:#3A3115;
+  color-scheme:dark;
+}
+
+/* ---------- base ---------- */
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px);-webkit-text-size-adjust:100%}
+*,*::before,*::after{box-sizing:inherit}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 1rem/1.6 var(--f);font-stretch:100%}
+h1,h2,h3,h4,p,ul,ol,dl,dd,figure{margin:0}
+ul,ol{padding:0;list-style:none}
+a{color:var(--link);text-underline-offset:.18em}
+img{max-width:100%}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:2px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* ---------- shell ---------- */
+.shell{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:100%}
+.rail{background:var(--bench);border-right:1px solid var(--rule)}
+.rail-in{position:sticky;top:0;max-height:100vh;overflow-y:auto;padding:22px 0 18px}
+.rail-title{display:block;padding:0 22px 16px;font-weight:800;font-stretch:68%;font-size:1.45rem;line-height:1;color:var(--ink);text-decoration:none;letter-spacing:.005em}
+.rail-nav a{display:grid;grid-template-columns:1.9em 1fr auto;gap:2px;align-items:baseline;padding:6px 22px;color:var(--ink2);text-decoration:none;font-size:.95rem;line-height:1.3;border-left:4px solid transparent}
+.rail-nav a:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.rail-nav a[aria-current="page"]{color:var(--ink);font-weight:650;border-left-color:var(--tape-hot);background:var(--paper)}
+.rail-nav .n{font-variant-numeric:tabular-nums;color:var(--ink2);font-stretch:80%}
+.rail-nav .c{font-size:.78rem;color:var(--ink2);font-variant-numeric:tabular-nums}
+.rail-nav .c.all{color:var(--ok);font-weight:650}
+.rail-foot{padding:18px 22px 0;font-size:.82rem;color:var(--ink2);line-height:1.45}
+.meter{height:6px;background:var(--rule);border-radius:3px;overflow:hidden;margin:6px 0 10px}
+.meter span{display:block;height:100%;background:var(--ok);width:0}
+main{min-width:0;padding:clamp(20px,4vw,52px) clamp(16px,4.5vw,64px) 72px}
+.view{max-width:1040px}
+.view>*{max-width:72ch}
+.view>.wide{max-width:none}
+
+@media (max-width:900px){
+  .shell{display:block}
+  .rail{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;border-right:0;border-bottom:1px solid var(--rule)}
+  .rail-in{position:static;max-height:none;overflow:visible;padding:8px 0 0}
+  body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bench)}
+  .rail-title{padding:0 16px 6px;font-size:1.1rem}
+  .rail-nav ol{display:flex;overflow-x:auto;scrollbar-width:none;padding:0 8px}
+  .rail-nav ol::-webkit-scrollbar{display:none}
+  .rail-nav a{display:flex;gap:6px;white-space:nowrap;padding:8px 10px 9px;border-left:0;border-bottom:3px solid transparent}
+  .rail-nav a[aria-current="page"]{border-bottom-color:var(--tape-hot);background:transparent}
+  .rail-nav .c{display:none}
+  .rail-foot{display:none}
+}
+
+/* ---------- type ---------- */
+h1{font-weight:800;font-stretch:66%;font-size:clamp(2.1rem,4.6vw,3.1rem);line-height:1;letter-spacing:.002em;margin-bottom:.45em}
+.hero h1{font-stretch:62%;font-size:clamp(2.8rem,8vw,5rem);line-height:.9;margin-bottom:.3em}
+h2{font-weight:750;font-stretch:72%;font-size:1.7rem;line-height:1.1;margin:2.2em 0 .5em}
+h3{font-weight:700;font-stretch:78%;font-size:1.3rem;line-height:1.2}
+h4{font-weight:700;font-size:1rem;margin:1.2em 0 .3em}
+.lede{font-size:1.14rem;line-height:1.55;color:var(--ink2);margin-bottom:1.6em}
+.view>p+p,.view>p+ul,.view>ul+p{margin-top:.85em}
+.step-body>*+*,.step-body>[data-if]>*+*,.tabpanel>*+*{margin-top:.85em}
+.view>.step{max-width:none}
+.step-body>p,.step-body>ul,.step-body>[data-if]>p,.step-body>[data-if]>ul,.tabpanel>p,.tabpanel>ul{max-width:72ch}
+h1:focus{outline:none}
+.body ul,.step-body ul,.bul{list-style:none;padding-left:1.25em}
+.step-body ul>li,.bul>li{position:relative;margin-top:.4em}
+.step-body ul>li::before,.bul>li::before{content:"";position:absolute;left:-1.05em;top:.72em;width:.5em;height:2px;background:var(--ink3)}
+code{font-family:var(--fm);font-size:.88em;background:var(--code-bg);padding:.08em .3em;border-radius:3px;overflow-wrap:anywhere}
+.v{color:var(--val);background:var(--val-bg);border-radius:2px;padding:0 .12em}
+strong{font-weight:680}
+
+/* ---------- the mat (planner) ---------- */
+.mat{background:var(--mat);background-image:linear-gradient(var(--mat-line) 1px,transparent 1px),linear-gradient(90deg,var(--mat-line) 1px,transparent 1px);background-size:28px 28px;color:var(--mat-ink);border-radius:6px;padding:clamp(12px,2.2vw,26px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(12px,2vw,24px);--focus:#F2C12E}
+.laptop{border-radius:18px 18px 8px 8px;padding:16px 16px 26px;position:relative;min-width:0;--focus:#1B4F8F}
+.laptop::after{content:"";position:absolute;left:22%;right:22%;bottom:8px;height:4px;border-radius:2px;background:rgba(0,0,0,.28)}
+.lap-a{background:var(--lap-a);color:var(--lap-a-ink);--edge:var(--lap-a-2)}
+.lap-b{background:var(--lap-b);color:var(--lap-b-ink);--edge:var(--lap-b-2);--focus:#F2C12E}
+.lap-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.lap-head .btn{white-space:nowrap;flex-shrink:0}
+.lap-name{margin:0;font-size:1.9rem;font-stretch:66%;font-weight:800;line-height:1;overflow-wrap:anywhere}
+.lap-role{font-size:.86rem;opacity:.78;margin-top:3px}
+.lap-sum{font-size:.9rem;margin-top:10px;line-height:1.4}
+.specs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--edge)}
+.specs .full{grid-column:1/-1}
+.field{display:block;min-width:0}
+.field>span{display:block;font-size:.8rem;font-weight:600;margin-bottom:2px;opacity:.85}
+.field input,.field select{width:100%;min-width:0;padding:6px 8px;border:1px solid var(--ink3);border-radius:4px;background:var(--paper);color:var(--ink);font-size:.95rem;height:36px}
+.field small{display:block;font-size:.76rem;opacity:.75;margin-top:2px;line-height:1.3}
+.gauge{margin-top:14px}
+.gauge-bar{height:10px;border-radius:2px;background:rgba(0,0,0,.22);overflow:hidden}
+.gauge-bar span{display:block;height:100%;background:#2E8B57;transition:width .25s}
+.gauge.warn .gauge-bar span{background:#F2C12E}
+.gauge.bad .gauge-bar span{background:#D9382C}
+.gauge p{font-size:.86rem;margin-top:4px;font-variant-numeric:tabular-nums}
+.tapes{display:flex;flex-wrap:wrap;gap:9px 8px;margin-top:14px;min-height:46px;padding:6px;margin-inline:-6px;border-radius:6px;align-content:flex-start}
+.tapes.over{outline:2px dashed currentColor;outline-offset:0}
+.tapes:empty::before{content:attr(data-empty);font-size:.86rem;opacity:.7;padding:6px 2px}
+.tape{font-family:var(--f);font-weight:680;font-stretch:80%;font-size:.95rem;line-height:1.15;background:var(--tape);color:var(--tape-ink);border:0;border-radius:2px;padding:7px 10px 6px;box-shadow:0 1px 0 rgba(0,0,0,.4),0 2px 5px rgba(0,0,0,.18);cursor:grab;display:inline-flex;gap:8px;align-items:baseline;text-align:left;transform:rotate(var(--r,0deg));max-width:100%}
+.tape small{font-weight:500;font-size:.8rem;opacity:.72;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tape.w2{background:var(--tape-mid)}
+.tape.w3{background:var(--tape-hot)}
+.tape[aria-pressed="true"]{outline:3px solid var(--focus);outline-offset:2px}
+.tape.stuck{animation:stick .22s ease-out}
+@keyframes stick{from{transform:rotate(-3deg) scale(1.12)}to{transform:rotate(var(--r,0deg)) scale(1)}}
+.drive{background:#101418;color:#EEF1F4;border-radius:8px;padding:12px 14px 14px;position:relative;align-self:start}
+.drive::before{content:"";position:absolute;top:calc(-1 * clamp(12px,2vw,24px));left:34px;width:3px;height:clamp(12px,2vw,24px);background:#101418}
+.drive.on-a{grid-column:1}.drive.on-b{grid-column:2}
+.drive h2{margin:0;font-size:1.2rem;font-stretch:74%}
+.drive p{font-size:.86rem;opacity:.85;margin-top:2px}
+.tray{grid-column:1/-1;border:1.5px dashed rgba(255,255,255,.38);border-radius:6px;padding:12px 14px}
+.tray h2{margin:0;font-size:1.1rem;font-stretch:76%;color:var(--mat-ink)}
+.tray .tapes{margin-top:8px}
+.mat-foot{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+.mat-foot p{font-size:.88rem;color:var(--mat-ink2);max-width:60ch;line-height:1.45}
+.swatch{display:inline-block;width:1.6em;height:.8em;border-radius:1px;vertical-align:baseline;margin-right:.15em;box-shadow:0 1px 0 rgba(0,0,0,.4)}
+@media (max-width:760px){
+  .mat{grid-template-columns:minmax(0,1fr)}
+  .drive.on-a,.drive.on-b{grid-column:1}
+  .drive.on-a{order:1}.lap-b{order:2}.drive.on-b{order:3}.tray{order:4}.mat-foot{order:5}
+}
+
+/* ---------- controls ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:7px 14px;border-radius:4px;border:1.5px solid var(--ink);background:var(--ink);color:var(--paper);font-weight:650;font-size:.95rem;cursor:pointer;text-decoration:none;line-height:1.2}
+.btn:hover{background:color-mix(in srgb,var(--ink) 86%,var(--paper))}
+.btn.quiet{background:transparent;color:var(--ink)}
+.btn.quiet:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.btn.small{min-height:30px;padding:3px 10px;font-size:.85rem}
+.mat .btn{border-color:var(--tape);background:var(--tape);color:var(--tape-ink)}
+.mat .btn.quiet{background:transparent;color:var(--mat-ink);border-color:rgba(255,255,255,.55)}
+.laptop .btn.quiet{color:inherit;border-color:currentColor}
+.seg{display:inline-flex;border:1.5px solid currentColor;border-radius:4px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:5px 12px;font-size:.9rem;font-weight:600;cursor:pointer;min-height:32px}
+.seg button+button{border-left:1.5px solid currentColor}
+.seg button[aria-pressed="true"]{background:var(--tape-hot);color:var(--tape-ink)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+
+/* picked service */
+.picked{margin-top:14px;border:1.5px solid var(--ink);border-radius:4px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 24px;align-items:start}
+.picked h3{font-size:1.35rem}
+.picked p{color:var(--ink2);font-size:.95rem;margin-top:4px;max-width:62ch}
+.picked .field input{width:7.5em}
+.picked-ctl{display:grid;gap:10px;justify-items:start}
+@media (max-width:700px){.picked{grid-template-columns:minmax(0,1fr)}}
+.hint{color:var(--ink2);font-size:.92rem;margin-top:14px}
+
+/* checks */
+.checks{margin-top:.4em;border-top:1px solid var(--rule)}
+.checks li{display:grid;grid-template-columns:5.4em minmax(0,1fr) auto;gap:4px 14px;align-items:start;padding:10px 0;border-bottom:1px solid var(--rule)}
+.sev{display:inline-block;font-weight:700;font-stretch:80%;font-size:.86rem;padding:2px 8px;border-radius:2px;justify-self:start;margin-top:1px}
+.sev.bad{background:var(--bad-bg);color:var(--bad)}
+.sev.warn{background:var(--warn-bg);color:var(--warn)}
+.sev.info{background:var(--info-bg);color:var(--info)}
+.sev.ok{background:var(--ok-bg);color:var(--ok)}
+@media (max-width:600px){.checks li{grid-template-columns:minmax(0,1fr)}}
+
+/* disks */
+.grid-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px 16px;margin:.8em 0 1.2em}
+.check-field{display:flex;gap:8px;align-items:flex-start;font-size:.95rem;line-height:1.35;padding-top:1.3em}
+.check-field input{width:18px;height:18px;margin-top:2px;accent-color:var(--link)}
+.disk{padding:12px 0;border-top:1px solid var(--rule)}
+.disk:last-child{border-bottom:1px solid var(--rule)}
+.disk-top{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+.disk-top b{font-weight:700;font-stretch:80%;font-size:1.05rem}
+.disk-top span{font-size:.86rem;color:var(--ink2);font-variant-numeric:tabular-nums}
+.bar{display:flex;height:22px;margin-top:6px;background:var(--bench);border-radius:2px;overflow:hidden;border:1px solid var(--rule)}
+.bar i{display:block;height:100%;min-width:2px}
+.bar .sys{background:var(--ink3)}
+.bar .media{background:var(--mat)}
+.bar .photos{background:var(--tape-hot)}
+.bar .backup{background:repeating-linear-gradient(135deg,var(--ok) 0 5px,color-mix(in srgb,var(--ok) 55%,var(--paper)) 5px 10px)}
+.bar.over{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:.84rem;color:var(--ink2);margin-top:6px}
+.legend i{display:inline-block;width:.9em;height:.9em;border-radius:1px;vertical-align:-.1em;margin-right:.35em}
+
+/* ---------- guide steps ---------- */
+.view{counter-reset:step}
+.step{counter-increment:step;border-top:1px solid var(--rule);padding:16px 0 20px}
+.step:last-of-type{border-bottom:1px solid var(--rule)}
+.step-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start}
+.step-head input{width:22px;height:22px;margin:4px 0 0;accent-color:var(--ok);cursor:pointer}
+.step-head h3::before{content:var(--phase) "." counter(step) "\2002";color:var(--ink3);font-variant-numeric:tabular-nums}
+.step.done .step-head h3{color:var(--ink3)}
+.step-toggle{border:0;background:transparent;color:var(--ink2);font-size:.85rem;cursor:pointer;padding:4px 6px;min-height:30px;text-decoration:underline;text-underline-offset:.18em}
+.step-body{padding:10px 0 0 34px}
+@media (max-width:600px){.step-body{padding-left:0}}
+.yours{background:var(--tape-mid);color:var(--tape-ink);border-radius:2px;padding:9px 12px;font-size:.95rem;line-height:1.45;box-shadow:0 1px 0 rgba(0,0,0,.25);margin-bottom:1em}
+.yours a{color:#123E73}
+.yours .v,.yours code{background:rgba(255,255,255,.55);color:#4A2A00}
+.yours b{font-weight:700}
+.note{border-left:4px solid var(--rule);padding:2px 0 2px 12px;color:var(--ink2);font-size:.95rem;margin-top:.85em}
+.note.warn{border-left-color:var(--tape-hot)}
+.codeblock{border:1px solid var(--rule);border-radius:4px;background:var(--code-bg);overflow:hidden}
+.code-cap{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 6px 4px 12px;border-bottom:1px solid var(--rule);font-size:.82rem;color:var(--ink2);background:color-mix(in srgb,var(--code-bg) 60%,var(--paper))}
+.code-cap b{font-weight:650;color:var(--ink)}
+.copy{border:1px solid var(--rule);background:var(--paper);border-radius:3px;font-size:.8rem;padding:2px 10px;cursor:pointer;min-height:26px;font-weight:600}
+.copy:hover{border-color:var(--ink3)}
+pre{margin:0;padding:12px;overflow-x:auto;font:400 .84rem/1.6 var(--fm);color:var(--code-ink);tab-size:2}
+pre .v{padding:0 .1em}
+.tablewrap{overflow-x:auto;border:1px solid var(--rule);border-radius:4px}
+table{border-collapse:collapse;width:100%;font-size:.93rem;line-height:1.4}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{font-weight:700;font-stretch:84%;background:var(--bench);white-space:nowrap}
+td.is-hw{color:var(--ok);font-weight:650}
+td.is-cpu{color:var(--ink2)}
+th.sel,td.sel{background:color-mix(in srgb,var(--tape-hot) 22%,var(--paper))}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0;border:1px solid var(--rule);border-radius:4px;margin:1em 0}
+.facts div{padding:10px 12px;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);margin:0 -1px -1px 0}
+.facts dt{font-size:.82rem;color:var(--ink2)}
+.facts dd{font-weight:700;font-stretch:82%;font-size:1.08rem;line-height:1.25}
+.tabs{margin-top:.85em}
+.tablist{display:flex;flex-wrap:wrap;gap:0;border-bottom:1.5px solid var(--ink)}
+.tablist button{border:1.5px solid transparent;border-bottom:0;background:transparent;padding:7px 14px;font-weight:650;font-size:.95rem;cursor:pointer;border-radius:4px 4px 0 0;margin-bottom:-1.5px;min-height:38px}
+.tablist button[aria-selected="true"]{border-color:var(--ink);background:var(--paper);border-bottom:1.5px solid var(--paper)}
+.tabpanel{padding:14px 0 0}
+.pager{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:40px;padding-top:18px;border-top:1.5px solid var(--ink)}
+.pager a{font-weight:650;text-decoration:none;color:var(--ink)}
+.pager a:hover{text-decoration:underline}
+.pager small{display:block;font-weight:400;color:var(--ink2);font-size:.82rem}
+.pager .next{text-align:right;margin-left:auto}
+
+/* add-ons */
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}
+.filters button{border:1.5px solid var(--ink3);background:transparent;border-radius:999px;padding:4px 14px;font-size:.9rem;font-weight:600;cursor:pointer;min-height:34px}
+.filters button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.addons{border-top:1px solid var(--rule)}
+.addon{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 20px;padding:14px 0;border-bottom:1px solid var(--rule);align-items:start}
+.addon h3{font-size:1.2rem}
+.addon p{color:var(--ink2);font-size:.95rem;margin-top:3px;max-width:60ch}
+.meta{font-size:.86rem;color:var(--ink2);margin-top:5px}
+.hintline{color:var(--ink2);font-size:.95rem}
+.addon .tape{cursor:default;transform:none;font-size:.84rem;padding:3px 8px;box-shadow:0 1px 0 rgba(0,0,0,.3);margin-left:8px;vertical-align:.15em}
+@media (max-width:600px){.addon{grid-template-columns:minmax(0,1fr)}}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px 28px;margin-top:1em}
+.cols h3{margin-bottom:.3em}
+.status{font-size:.9rem;color:var(--ink2);min-height:1.4em;margin-top:8px}
+.srcs li{margin-top:.35em;font-size:.95rem}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media print{.rail,.pager,.copy,.step-toggle{display:none}.shell{display:block}.view{display:block!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+<nav class="rail" aria-label="Guide sections">
+  <div class="rail-in">
+  <a class="rail-title" href="#plan">Two laptops, one drive</a>
+  <div class="rail-nav"><ol id="nav"></ol></div>
+  <div class="rail-foot">
+    <div id="prog-text">0 of 0 steps done</div>
+    <div class="meter" aria-hidden="true"><span id="prog-bar"></span></div>
+    <div id="sync" role="status"></div>
+  </div>
+  </div>
+</nav>
+<main id="main">
+
+<!-- ======================= PLAN ======================= -->
+<section class="view" data-view="plan">
+  <header class="hero">
+    <h1>Two laptops,<br>one drive</h1>
+    <p class="lede">Work out which machine runs what before you move a single container. The specs on each laptop are my guesses, so press “Edit specs” and replace them with yours. Then move the labels between the laptops until the checks come back clean. Every command in the rest of the guide picks up the names, addresses and layout you set on this page.</p>
+  </header>
+
+  <div class="mat wide" id="mat">
+    <section class="laptop lap-a" aria-labelledby="name-a">
+      <div class="lap-head">
+        <div><h2 class="lap-name" id="name-a"></h2><p class="lap-role">The 10-year-old. Runs everything today.</p></div>
+        <button class="btn quiet small" type="button" data-act="specs" data-node="a" aria-controls="specs-a"></button>
+      </div>
+      <p class="lap-sum" id="sum-a"></p>
+      <div class="specs" id="specs-a"></div>
+      <div class="gauge" id="gauge-a"></div>
+      <div class="tapes" id="tapes-a" data-drop="a" data-empty="Nothing placed here. Drop a label, or pick one and choose this laptop."></div>
+    </section>
+
+    <section class="laptop lap-b" aria-labelledby="name-b">
+      <div class="lap-head">
+        <div><h2 class="lap-name" id="name-b"></h2><p class="lap-role">The 5-year-old. Joining now.</p></div>
+        <button class="btn quiet small" type="button" data-act="specs" data-node="b" aria-controls="specs-b"></button>
+      </div>
+      <p class="lap-sum" id="sum-b"></p>
+      <div class="specs" id="specs-b"></div>
+      <div class="gauge" id="gauge-b"></div>
+      <div class="tapes" id="tapes-b" data-drop="b" data-empty="Nothing placed here. Drop a label, or pick one and choose this laptop."></div>
+    </section>
+
+    <section class="drive" id="drive" aria-labelledby="drive-h">
+      <h2 id="drive-h">USB drive</h2>
+      <p id="drive-sum"></p>
+      <div class="row" style="margin-top:8px">
+        <span style="font-size:.86rem">Plugged into</span>
+        <div class="seg" id="usb-seg" role="group" aria-label="Laptop the USB drive is plugged into"></div>
+      </div>
+    </section>
+
+    <section class="tray" aria-labelledby="tray-h">
+      <h2 id="tray-h">Not running</h2>
+      <div class="tapes" id="tapes-off" data-drop="off" data-empty="Everything in the catalogue is placed."></div>
+    </section>
+
+    <div class="mat-foot">
+      <p><span class="swatch" style="background:var(--tape)"></span>light <span class="swatch" style="background:var(--tape-mid);margin-left:.6em"></span>medium <span class="swatch" style="background:var(--tape-hot);margin-left:.6em"></span>heavy on CPU, GPU or memory. Figures are typical working memory. You run Beszel, so swap in the real numbers from its container view.</p>
+      <div class="row">
+        <button class="btn" type="button" data-act="suggest">Suggest a split for these specs</button>
+        <button class="btn quiet" type="button" data-act="reset">Start over</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="picked wide" id="picked" hidden></div>
+  <p class="hint" id="pick-hint">Tap a label to see what it is, change its memory figure or move it. On a desktop you can also drag labels between the laptops.</p>
+  <p class="status" id="plan-status" role="status"></p>
+
+  <h2 id="checks-h">Checks</h2>
+  <p>These update as you move things. A conflict means the layout will fail or lose data; “tight” means it works until the machine is busy.</p>
+  <ul class="checks wide" id="checks" aria-labelledby="checks-h"></ul>
+
+  <h2>Where the data lives</h2>
+  <p>Rough sizes are enough. The bars show whether each disk can hold what you’ve assigned to it, including a second copy of the things you can’t download again.</p>
+  <div class="grid-form wide">
+    <label class="field"><span>Media library size (GB)</span><input type="number" min="0" step="10" data-bind="sizes.media"></label>
+    <label class="field"><span>Photos and videos to keep (GB)</span><input type="number" min="0" step="10" data-bind="sizes.photos"></label>
+    <label class="field"><span>USB drive size (GB)</span><input type="number" min="0" step="10" data-bind="usb.gb"></label>
+    <label class="field"><span>Media library on</span><select data-bind="where.media" data-opts="disks"></select></label>
+    <label class="field"><span>Immich photo library on</span><select data-bind="where.photos" data-opts="disks"></select></label>
+    <label class="field"><span>Backups of photos and app data on</span><select data-bind="where.backup" data-opts="disks-none"></select></label>
+    <label class="check-field"><input type="checkbox" data-bind="where.offsite"><span>I also keep an encrypted copy somewhere outside the house</span></label>
+  </div>
+  <div class="wide" id="disks"></div>
+  <div class="legend wide" aria-hidden="true">
+    <span><i style="background:var(--ink3)"></i>System, images, app data</span>
+    <span><i style="background:var(--mat)"></i>Media</span>
+    <span><i style="background:var(--tape-hot)"></i>Photos</span>
+    <span><i style="background:var(--ok)"></i>Backups</span>
+  </div>
+
+  <h2>Names and paths used in the commands</h2>
+  <p>Host names and addresses come from the spec sheets above. Set the rest here and the guide’s commands fill them in, <span class="v">marked like this</span>.</p>
+  <div class="grid-form wide">
+    <label class="field"><span>Linux user on both laptops</span><input type="text" data-bind="vals.user" autocomplete="off" spellcheck="false"></label>
+    <label class="field"><span>User ID (PUID)</span><input type="text" inputmode="numeric" data-bind="vals.puid" autocomplete="off"></label>
+    <label class="field"><span>Group ID (PGID)</span><input type="text" inputmode="numeric" data-bind="vals.pgid" autocomplete="off"></label>
+    <label class="field"><span>Time zone</span><input type="text" data-bind="vals.tz" autocomplete="off" spellcheck="false"></label>
+    <label class="field"><span>Tailnet DNS name</span><input type="text" data-bind="vals.tailnet" autocomplete="off" spellcheck="false"></label>
+    <label class="field"><span>Home network range</span><input type="text" data-bind="vals.subnet" autocomplete="off" spellcheck="false"></label>
+    <label class="field"><span>Data root (downloads and media)</span><input type="text" data-bind="vals.data" autocomplete="off" spellcheck="false"></label>
+    <label class="field"><span>App data root (configs, databases)</span><input type="text" data-bind="vals.appdata" autocomplete="off" spellcheck="false"><small>Use the path your bind mounts already live in if you have one.</small></label>
+  </div>
+</section>
+
+<!-- ======================= PREP ======================= -->
+<section class="view" data-view="prep" hidden>
+  <h1>Prep the hardware</h1>
+  <p class="lede">An old laptop makes a decent server once it stops behaving like a laptop. An hour here saves you from a lid-close outage, a swollen battery, or a drive that dies holding your only backup.</p>
+
+  <section class="step" id="prep-inventory">
+    <h3>Find out what you really have</h3>
+    <p>Run this on each laptop and copy the answers into the spec sheets on the <a href="#plan">Plan page</a>.</p>
+    <pre data-on="both">lscpu | grep -E 'Model name|^CPU\(s\)|Thread'
+free -h
+lsblk -d -o NAME,SIZE,ROTA,TRAN,MODEL          # ROTA 1 = spinning disk, 0 = SSD
+sudo dmidecode -t memory | grep -E '^\s+(Size|Locator|Speed)'   # any empty RAM slot?
+ip -br link | grep -v '^lo'                    # is there a wired port?
+/lib64/ld-linux-x86-64.so.2 --help | grep supported   # Immich ML needs x86-64-v2</pre>
+    <p>The CPU model tells you the graphics generation, and that decides how much video Jellyfin can transcode in hardware. An i5-6200U is Intel 6th gen. An i5-1135G7 is 11th gen. A Ryzen 5 5500U carries Radeon Vega-class graphics.</p>
+    <p class="note">Look up the service manual before buying anything. A second memory module or a SATA SSD in the 10-year-old machine costs little and changes what it can do. If it has a DVD drive, a caddy turns that bay into a second disk slot.</p>
+  </section>
+
+  <section class="step" id="prep-usb">
+    <h3>Test the USB drive before you trust it</h3>
+    <p>A disk with unknown history gets a full surface check first. The result decides its job.</p>
+    <pre data-on="usb">sudo apt install -y smartmontools
+lsblk -o NAME,SIZE,TRAN,MODEL                  # find it: TRAN says usb
+sudo smartctl -a /dev/sdX                      # add "-d sat" if the USB bridge hides SMART
+sudo smartctl -t long /dev/sdX                 # takes hours; keep the drive awake
+sudo smartctl -a /dev/sdX | grep -E 'Reallocated_Sector|Current_Pending|Offline_Uncorrectable|UDMA_CRC|Power_On_Hours'</pre>
+    <div class="tablewrap"><table>
+      <tr><th>What you see</th><th>What the drive is good for</th></tr>
+      <tr><td>All sector counts at zero and the long test passes</td><td>Backup target. This is the best use of it.</td></tr>
+      <tr><td>A small reallocated count that stays the same between two tests</td><td>Re-downloadable media only.</td></tr>
+      <tr><td>Pending or uncorrectable sectors, or the test aborts</td><td>Nothing. Retire it.</td></tr>
+      <tr><td>UDMA_CRC errors climbing</td><td>Usually the cable or enclosure, not the disk. Swap the cable and test again.</td></tr>
+    </table></div>
+    <p>For extra certainty, run a destructive write test before formatting. It erases the disk and takes about a day for 1 TB over USB.</p>
+    <pre data-on="usb">sudo badblocks -wsv -b 4096 /dev/sdX</pre>
+  </section>
+
+  <section class="step" id="prep-lid">
+    <h3>Stop them acting like laptops</h3>
+    <p>Closing the lid must not suspend the machine, and nothing else should put it to sleep.</p>
+    <pre data-on="both">sudo mkdir -p /etc/systemd/logind.conf.d
+printf '[Login]\nHandleLidSwitch=ignore\nHandleLidSwitchExternalPower=ignore\nHandleLidSwitchDocked=ignore\n' \
+  | sudo tee /etc/systemd/logind.conf.d/lid.conf
+sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
+sudo reboot</pre>
+    <p>Blank the built-in screen after a minute so it adds no heat. This appends <code>consoleblank=60</code> to the kernel command line:</p>
+    <pre data-on="both">sudo sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT="\(.*\)"/GRUB_CMDLINE_LINUX_DEFAULT="\1 consoleblank=60"/' /etc/default/grub
+sudo update-grub</pre>
+    <p>In the firmware setup, look for “power on when AC is attached” or “AC recovery” and turn it on. Enable Wake-on-LAN if it’s offered.</p>
+  </section>
+
+  <section class="step" id="prep-battery">
+    <h3>Decide what to do with the batteries</h3>
+    <p>A battery held at 100% inside a warm, always-on laptop swells. You have two sound options. A healthy pack is a free UPS that carries the machine through power cuts, so keep it and cap its charge near 60%. A swollen, very hot or dead pack comes out; most laptops run fine on the adapter alone, though a few throttle the CPU without a battery.</p>
+    <pre data-on="both">cat /sys/class/power_supply/BAT0/{status,capacity,cycle_count} 2>/dev/null
+ls /sys/class/power_supply/BAT0/ | grep threshold        # is a charge limit exposed?
+echo 60 | sudo tee /sys/class/power_supply/BAT0/charge_control_end_threshold</pre>
+    <p>On some models the limit resets at reboot. Make it stick with TLP (<code>sudo apt install tlp</code>, then <code>STOP_CHARGE_THRESH_BAT0=60</code> in <code>/etc/tlp.conf</code>) or with the vendor’s own firmware setting: Lenovo calls it conservation mode, Dell “primarily AC use”, ASUS battery health charging. If no limit is exposed and the pack is original to a 10-year-old machine, taking it out is the safer choice.</p>
+    <p>With a battery in place, shut down cleanly before it runs flat:</p>
+    <pre data-file="/usr/local/sbin/low-battery-poweroff">#!/bin/sh
+B=/sys/class/power_supply/BAT0
+[ "$(cat $B/status)" = "Discharging" ] &amp;&amp; [ "$(cat $B/capacity)" -lt 10 ] &amp;&amp; systemctl poweroff</pre>
+    <pre data-on="both">sudo chmod +x /usr/local/sbin/low-battery-poweroff
+sudo apt install -y cron
+echo '*/2 * * * * root /usr/local/sbin/low-battery-poweroff' | sudo tee /etc/cron.d/low-battery</pre>
+  </section>
+
+  <section class="step" id="prep-heat">
+    <h3>Give them air and a wire</h3>
+    <ul>
+      <li>Blow the dust out of both fans. Fresh thermal paste on a 10-year-old CPU often takes 10 °C or more off its temperature under load.</li>
+      <li>Don’t stack them. Many laptops draw air through the keyboard deck or exhaust at the hinge, so a closed lid traps heat. Stand them on edge in a file rack, or leave the lids open a finger’s width.</li>
+      <li>Use Ethernet on both. A laptop without a port takes a USB 3 gigabit adapter happily.</li>
+      <li>Give both a DHCP reservation in the router so their addresses never change, then enter those addresses on the Plan page.</li>
+    </ul>
+    <pre data-on="both">sudo apt install -y lm-sensors
+sudo sensors-detect --auto
+sensors            # check again while something heavy runs</pre>
+    <p class="yours">In your plan: <b>{{A_HOST}}</b> answers on <b>{{A_IP}}</b> and <b>{{B_HOST}}</b> on <b>{{B_IP}}</b>.</p>
+  </section>
+</section>
+
+<!-- ======================= OS ======================= -->
+<section class="view" data-view="os" hidden>
+  <h1>Set up the second laptop</h1>
+  <p class="lede">{{B_HOST}} joins as a plain Debian server running rootless Podman under systemd, the same shape as {{A_HOST}}. The same OS, paths and user IDs on both machines mean a container can move from one to the other with a file copy and its unit file.</p>
+
+  <section class="step" id="os-choice">
+    <h3>Choose the base: plain Debian or a hypervisor</h3>
+    <p>You want to learn VMs and Kubernetes, so Proxmox is tempting. On this hardware I’d keep production on plain Debian and run the lab in VMs on top of it.</p>
+    <div class="tabs" data-tabs="base">
+      <div class="tablist" role="tablist" aria-label="Base system options">
+        <button role="tab" type="button" data-tab="debian">Debian 13 and Podman</button>
+        <button role="tab" type="button" data-tab="proxmox">Proxmox VE</button>
+      </div>
+      <div class="tabpanel" role="tabpanel" data-panel="debian">
+        <ul class="bul">
+          <li>Jellyfin and Immich reach the graphics chip directly. There is nothing to pass through.</li>
+          <li>All the memory goes to services, which matters on 8 GB.</li>
+          <li>The USB drive, NFS and Samba behave as they do on any Linux machine.</li>
+          <li>VMs for the lab still run under KVM on the same host (phase 12).</li>
+        </ul>
+        <p><strong>My pick for both laptops.</strong> The rest of the guide assumes it.</p>
+      </div>
+      <div class="tabpanel" role="tabpanel" data-panel="proxmox">
+        <ul class="bul">
+          <li>Worth it when learning Proxmox itself is the goal and the machine has 16 GB or more.</li>
+          <li>Hardware transcoding then means containers nested inside LXC with device passthrough, or Podman on the Proxmox host itself. Immich’s documentation advises against the nested route.</li>
+          <li>Its high-availability mode asks for three votes and shared storage. Two laptops with single disks have neither, so one failure can stop the guests on both until you step in.</li>
+          <li>Snapshots and whole-VM backups are the real gain.</li>
+        </ul>
+        <p>If you go this way, put Proxmox on {{B_HOST}} only and leave {{A_HOST}} as it is.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="step" id="os-install">
+    <h3>Install Debian 13, minimal</h3>
+    <p>Use the netinst image with no desktop: tick only “SSH server” and “standard system utilities”. A single ext4 root is fine. Leave the non-free-firmware component enabled so graphics and Wi-Fi firmware install.</p>
+    <pre data-on="b">sudo apt update &amp;&amp; sudo apt full-upgrade -y
+sudo apt install -y curl git rsync tmux htop smartmontools lm-sensors nfs-common unattended-upgrades
+sudo dpkg-reconfigure -plow unattended-upgrades
+sudo hostnamectl set-hostname {{B_HOST}}
+sudo timedatectl set-timezone {{TZ}}</pre>
+    <p class="note">If you set a root password in the installer, Debian leaves sudo out. Run <code>su -</code>, then <code>apt install sudo &amp;&amp; usermod -aG sudo {{USER}}</code>, and log in again.</p>
+  </section>
+
+  <section class="step" id="os-ids">
+    <h3>Match the user, IDs and sub-ID ranges on both machines</h3>
+    <p>Files keep their numeric owner when you rsync them or share them over NFS. Rootless Podman adds a second layer: users inside a container map onto your sub-ID range, so files written by a container’s non-root user appear on the host under IDs such as 100998. Both layers must line up, or migrated data hits permission errors.</p>
+    <pre data-on="both">id {{USER}}                                # want uid={{PUID}} gid={{PGID}} on both
+grep {{USER}} /etc/subuid /etc/subgid      # want the same start and size on both, usually 100000:65536</pre>
+    <p>If they differ, fix the new machine before any data lands on it: <code>sudo usermod -u {{PUID}} {{USER}} &amp;&amp; sudo groupmod -g {{PGID}} {{USER}}</code>, edit the two sub-ID files to match, then run <code>podman system migrate</code>.</p>
+  </section>
+
+  <section class="step" id="os-ssh">
+    <h3>Keys only, then repeat the laptop fixes</h3>
+    <pre data-on="ws">ssh-copy-id {{USER}}@{{B_IP}}</pre>
+    <pre data-on="b">printf 'PasswordAuthentication no\nPermitRootLogin no\n' | sudo tee /etc/ssh/sshd_config.d/10-keys-only.conf
+sudo systemctl reload ssh</pre>
+    <p>Now apply the lid, sleep, battery and sensor steps from <a href="#prep">phase 2</a> to this machine as well.</p>
+  </section>
+
+  <section class="step" id="os-podman">
+    <h3>Install Podman and compare versions</h3>
+    <pre data-on="b">sudo apt install -y podman uidmap passt aardvark-dns
+sudo loginctl enable-linger {{USER}}            # your units start at boot, with nobody logged in
+mkdir -p ~/.config/containers/systemd
+systemctl --user enable --now podman.socket podman-auto-update.timer
+podman run --rm docker.io/library/hello-world</pre>
+    <pre data-on="both">podman --version</pre>
+    <div class="tablewrap"><table>
+      <tr><th>Version</th><th>What it means here</th></tr>
+      <tr><td>5.0 or newer, as on Debian 13</td><td>Everything in this guide works.</td></tr>
+      <tr><td>4.4 to 4.9, as on Ubuntu 24.04</td><td>Quadlet works, pod units don’t. The guide uses a network in place of a pod, so you lose nothing.</td></tr>
+      <tr><td>Older than 4.4, as on Debian 12</td><td>No Quadlet. Units there came from <code>podman generate systemd</code>. Upgrade that laptop to Debian 13 before the move, or straight after.</td></tr>
+    </table></div>
+    <p>Keep both laptops on the same major version, so one unit file behaves the same on each.</p>
+    <pre data-on="both">sudo mkdir -p /etc/systemd/journald.conf.d
+printf '[Journal]\nSystemMaxUse=500M\n' | sudo tee /etc/systemd/journald.conf.d/size.conf
+sudo systemctl restart systemd-journald</pre>
+    <p>Quadlet containers log to the journal, so this one limit stops a chatty container from filling the disk. Read a service’s log with <code>journalctl --user -u NAME.service</code>.</p>
+  </section>
+
+  <section class="step" id="os-gpu">
+    <h3>Wake up the graphics chip</h3>
+    <p>Do this on each laptop that will transcode video for Jellyfin or Immich. In your plan that’s {{JF_HOST}} for Jellyfin and {{IM_HOST}} for Immich.</p>
+    <pre data-cap="Intel graphics">sudo apt install -y firmware-intel-graphics intel-media-va-driver intel-gpu-tools vainfo
+# 5th gen and older: i965-va-driver instead of intel-media-va-driver
+# Ubuntu: leave out firmware-intel-graphics; linux-firmware already carries it</pre>
+    <pre data-cap="AMD graphics">sudo apt install -y firmware-amd-graphics mesa-va-drivers radeontop vainfo</pre>
+    <pre data-cap="Then on either">sudo usermod -aG render,video {{USER}}     # rootless containers reach the chip through your groups; log in again
+ls -l /dev/dri/                             # expect card0 or card1, and renderD128
+vainfo | grep -E 'H264|HEVC|VP9|AV1'</pre>
+    <p>The Jellyfin and Immich images carry their own user-space drivers, so the host only supplies the kernel driver, the firmware and the render device. <code>vainfo</code> here is a sanity check.</p>
+    <p class="note">If Jellyfin’s low-power encoders fail on a 6th to 10th gen Intel chip, the GuC and HuC firmware isn’t loading. <code>echo 'options i915 enable_guc=2' | sudo tee /etc/modprobe.d/i915.conf &amp;&amp; sudo update-initramfs -u</code>, then reboot. Jellyfin’s Intel page has the details per generation.</p>
+  </section>
+
+  <section class="step" id="os-swap">
+    <h3>Add compressed swap</h3>
+    <p>On an 8 GB machine, zram gives a burst (an Immich import, a transcode) somewhere to go without touching the disk.</p>
+    <pre data-on="both">sudo apt install -y systemd-zram-generator
+printf '[zram0]\nzram-size = ram / 2\ncompression-algorithm = zstd\n' | sudo tee /etc/systemd/zram-generator.conf
+sudo systemctl daemon-reload &amp;&amp; sudo systemctl start /dev/zram0
+swapon --show</pre>
+  </section>
+
+  <section class="step" id="os-tailscale">
+    <h3>Join the tailnet</h3>
+    <pre data-on="b">curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up --ssh
+tailscale ip -4</pre>
+    <p>In the admin console, disable key expiry for both laptops so they don’t fall off the tailnet after six months, and give them a tag such as <code>tag:server</code> so access rules can say “the servers” instead of naming you.</p>
+  </section>
+</section>
+
+<!-- ======================= STORAGE ======================= -->
+<section class="view" data-view="storage" hidden>
+  <h1>Lay out storage</h1>
+  <p class="lede">Three rules decide everything here. Downloads and the library share one filesystem. Databases stay on local disks, on SSD where you have one. Paths are identical on both laptops.</p>
+  <p class="yours" id="storage-yours"></p>
+
+  <section class="step" id="st-tree">
+    <h3>Create the same directory tree on both</h3>
+    <pre data-on="both">sudo mkdir -p {{DATA}}/torrents/{movies,tv} {{DATA}}/media/{movies,tv,music} {{APPDATA}} /srv/photos
+sudo chown -R {{PUID}}:{{PGID}} {{DATA}} {{APPDATA}} /srv/photos
+mkdir -p ~/.config/containers/systemd</pre>
+    <pre data-cap="What goes where">{{DATA}}/                  one filesystem, mounted into containers as /data
+  torrents/{movies,tv}      the download client writes here
+  media/{movies,tv,music}   the arr apps hardlink into here; Jellyfin reads it
+{{APPDATA}}/&lt;app&gt;/         configs and databases, local disk only
+/srv/photos/                Immich library
+~/.config/containers/systemd/&lt;app&gt;/    Quadlet unit files, tracked in Git</pre>
+    <p>The single mount matters because a hardlink only works inside one filesystem, and a container sees two bind mounts as two filesystems even when they sit on the same disk. Give Sonarr, Radarr and the download client the one line <code>Volume={{DATA}}:/data</code>, never separate downloads and library mounts. An import is then instant and takes no extra space while the torrent keeps seeding.</p>
+    <p>Rootless, root inside a container is you on the host. An image that runs its app as root writes files owned by {{USER}}, which is what the shared data tree wants. An image that drops to another user writes under a sub-ID instead; <code>podman unshare ls -ln</code> shows such files as the container sees them.</p>
+    <p>{{DATA}} holds real files only on {{MEDIA_HOST}}. On the other laptop it’s a mount point, used in step 3 below if anything there needs the library.</p>
+  </section>
+
+  <section class="step" id="st-usb">
+    <h3>Format and mount the USB drive</h3>
+    <p>ext4, mounted by label, with <code>nofail</code> so a dead or unplugged drive never blocks boot.</p>
+    <pre data-on="usb">lsblk -o NAME,SIZE,TRAN,MODEL                 # confirm which sdX is the USB drive
+sudo wipefs -a /dev/sdX                       # erases the drive
+sudo parted -s /dev/sdX mklabel gpt mkpart usb ext4 0% 100%
+sudo mkfs.ext4 -L usb -m 0 /dev/sdX1
+sudo mkdir -p /mnt/usb &amp;&amp; sudo chattr +i /mnt/usb
+echo 'LABEL=usb /mnt/usb ext4 defaults,noatime,nofail,x-systemd.device-timeout=20s 0 2' | sudo tee -a /etc/fstab
+sudo systemctl daemon-reload &amp;&amp; sudo mount /mnt/usb
+sudo mkdir -p /mnt/usb/restic &amp;&amp; sudo chown {{PUID}}:{{PGID}} /mnt/usb/restic</pre>
+    <p>The <code>chattr +i</code> on the empty mount point is a guard. If the drive is ever missing, writes to <code>/mnt/usb</code> fail loudly instead of quietly filling the laptop’s own disk.</p>
+    <div data-if="mediaOnUsb">
+      <p class="yours">Your plan keeps the media library on this drive, so bind it in as the data root on {{USB_HOST}}.</p>
+      <pre data-on="usb">sudo mkdir -p /mnt/usb/data
+echo '/mnt/usb/data {{DATA}} none bind,nofail,x-systemd.requires-mounts-for=/mnt/usb 0 0' | sudo tee -a /etc/fstab
+sudo systemctl daemon-reload &amp;&amp; sudo mount {{DATA}}</pre>
+    </div>
+    <ul>
+      <li>Random disconnects with <code>uas</code> errors in <code>dmesg</code> mean the enclosure mishandles UAS. Find its ID with <code>lsusb</code> and add <code>usb-storage.quirks=VID:PID:u</code> to the kernel command line.</li>
+      <li>Use a USB 3 port if the laptop has one. USB 2 tops out near 30 MB/s: enough for streaming and nightly backups, slow for the first big copy.</li>
+      <li>A bus-powered 2.5″ drive can brown out during spin-up on an old port. A powered hub or a Y-cable fixes it.</li>
+      <li data-if="!mediaOnUsb">A backup disk that works for an hour a night should sleep the rest of the day. <code>hd-idle</code> spins it down after ten idle minutes; point it at the drive’s <code>/dev/disk/by-id</code> name.</li>
+    </ul>
+  </section>
+
+  <section class="step" id="st-nfs">
+    <h3>Share the library across the two laptops</h3>
+    <p class="yours" data-if="jfRemote">Your plan needs this: Jellyfin on <b>{{JF_HOST}}</b> reads the library that lives on <b>{{MEDIA_HOST}}</b>.</p>
+    <p class="yours" data-if="!jfRemote">Your plan doesn’t need this today, because everything that touches the library runs on <b>{{MEDIA_HOST}}</b>. Keep the recipe for the day you split them.</p>
+    <pre data-on="media">sudo apt install -y nfs-kernel-server
+echo '{{DATA}}/media {{MEDIA_OTHER_IP}}(ro,sync,no_subtree_check)' | sudo tee -a /etc/exports
+sudo exportfs -ra</pre>
+    <pre data-on="mediaother">sudo mkdir -p {{DATA}}/media
+echo '{{MEDIA_IP}}:{{DATA}}/media {{DATA}}/media nfs ro,_netdev,nofail,x-systemd.automount,x-systemd.mount-timeout=15s 0 0' | sudo tee -a /etc/fstab
+sudo systemctl daemon-reload &amp;&amp; sudo systemctl restart remote-fs.target
+ls {{DATA}}/media</pre>
+    <ul>
+      <li>Export read-only to the consumer. Jellyfin never needs to write to the library.</li>
+      <li>Keep Podman’s own storage, <code>~/.local/share/containers</code>, on a local disk. It doesn’t work on NFS.</li>
+      <li>Never put a database on NFS. That rules out Postgres, the arr and Jellyfin config directories, and Immich’s database, which its documentation forbids on any network share.</li>
+      <li><code>x-systemd.automount</code> mounts on first access, so the order in which the laptops boot stops mattering.</li>
+    </ul>
+  </section>
+
+  <section class="step" id="st-samba">
+    <h3>Keep the Samba share next to its files</h3>
+    <p>Samba is light. What matters is that it serves a local disk. In your plan it runs on {{SAMBA_HOST}}. If it moves, carry <code>/etc/samba/smb.conf</code> across and recreate the users with <code>sudo smbpasswd -a {{USER}}</code>, because Samba keeps its own password database.</p>
+    <pre data-file="/etc/samba/smb.conf">[global]
+   server min protocol = SMB3
+   hosts allow = {{SUBNET}} 100.64.0.0/10 127.0.0.1
+   hosts deny = 0.0.0.0/0
+
+[share]
+   path = /srv/share
+   valid users = {{USER}}
+   read only = no
+   create mask = 0664
+   directory mask = 0775</pre>
+    <p>The <code>hosts allow</code> line limits the share to your home network and the Tailscale address range. If photos already sit in that share, Immich can index them in place as an external library (<a href="#immich">phase 7</a>) instead of importing copies.</p>
+  </section>
+</section>
+
+<!-- ======================= NETWORK ======================= -->
+<section class="view" data-view="network" hidden>
+  <h1>Names, DNS and remote access</h1>
+  <p class="lede">Tailscale already gets you in from anywhere without an open port. This phase gives each app a name that survives its move between laptops, blocks ads for the whole tailnet, and stops the two machines depending on each other to boot.</p>
+
+  <section class="step" id="net-tailnet">
+    <h3>Tidy the tailnet</h3>
+    <ul>
+      <li>Both laptops joined, key expiry off, tagged.</li>
+      <li>MagicDNS and HTTPS certificates switched on in the admin console’s DNS page.</li>
+      <li>Optional: make one laptop a subnet router, so you can reach the router’s admin page or a TV from outside, and an exit node for untrusted Wi-Fi.</li>
+    </ul>
+    <pre data-on="a">printf 'net.ipv4.ip_forward = 1\nnet.ipv6.conf.all.forwarding = 1\n' | sudo tee /etc/sysctl.d/99-tailscale.conf
+sudo sysctl -p /etc/sysctl.d/99-tailscale.conf
+sudo tailscale set --advertise-routes={{SUBNET}} --advertise-exit-node</pre>
+    <p>Approve the route and the exit node in the admin console afterwards.</p>
+  </section>
+
+  <section class="step" id="net-names">
+    <h3>Give each app one URL</h3>
+    <p>Pick one approach and use it for every app. The first two keep URLs stable when a container changes laptop.</p>
+    <div class="tabs" data-tabs="names">
+      <div class="tablist" role="tablist" aria-label="Naming options">
+        <button role="tab" type="button" data-tab="ts">Tailscale Services</button>
+        <button role="tab" type="button" data-tab="caddy">Caddy and your own domain</button>
+        <button role="tab" type="button" data-tab="plain">Host name and port</button>
+      </div>
+      <div class="tabpanel" role="tabpanel" data-panel="ts">
+        <p>A Service is a name on your tailnet that isn’t tied to a machine. Define <code>jellyfin</code> once in the admin console, advertise it from whichever laptop runs Jellyfin, and <code>https://jellyfin.{{TAILNET}}</code> keeps working after the container moves. Certificates are issued for you.</p>
+        <pre data-on="jf">sudo tailscale serve --service=svc:jellyfin --https=443 127.0.0.1:8096
+tailscale serve status</pre>
+        <p>Approve the host on the Services page. When Jellyfin moves, run the same command on the new laptop and <code>sudo tailscale serve drain svc:jellyfin</code> on the old one.</p>
+        <ul class="bul">
+          <li>Check that Services is included in your Tailscale plan before building on it.</li>
+          <li>Only tailnet devices resolve the name. A TV on the home network without Tailscale still uses <code>http://{{JF_IP}}:8096</code>.</li>
+          <li>Linux clients older than 1.94 need <code>--accept-routes</code> to reach Services.</li>
+        </ul>
+      </div>
+      <div class="tabpanel" role="tabpanel" data-panel="caddy">
+        <p>If you own a domain, point a wildcard record at a laptop’s home address and let Caddy fetch a wildcard certificate through a DNS challenge, which needs no open port. Every device at home gets clean HTTPS names, and so does every tailnet device once the subnet route from step 1 is approved.</p>
+        <pre data-file="Caddyfile">*.home.example.com {
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+	}
+	@jellyfin host jellyfin.home.example.com
+	handle @jellyfin {
+		reverse_proxy {{JF_IP}}:8096
+	}
+	@photos host photos.home.example.com
+	handle @photos {
+		reverse_proxy {{IM_IP}}:2283
+	}
+	handle {
+		abort
+	}
+}</pre>
+        <p>This needs a Caddy build that includes your DNS provider’s module. One Caddy can front services on both laptops, so moving a container means changing one address in this file.</p>
+      </div>
+      <div class="tabpanel" role="tabpanel" data-panel="plain">
+        <p><code>http://{{B_HOST}}:8096</code> already works over MagicDNS. There are two catches. Vaultwarden’s web vault and browser extensions refuse to work without HTTPS, and every move changes a URL on every client.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="step" id="net-ports">
+    <h3>Publish ports on purpose</h3>
+    <p>A rootless container’s published port is an ordinary user-space listener, so the host firewall applies to it. Name the address anyway, so each service is reachable only where you intend.</p>
+    <pre data-cap="In a .container file: the first line keeps it to this host, the second opens it to home devices">PublishPort=127.0.0.1:8096:8096
+PublishPort={{JF_IP}}:8096:8096</pre>
+    <p>Use the first form for anything fronted by <code>tailscale serve</code> or Caddy on the same laptop, and the second where TVs and consoles connect directly. Nothing should be forwarded on the router. Unit files don’t allow a comment after a value, so keep comments on their own lines.</p>
+  </section>
+
+  <section class="step" id="net-dns">
+    <h3>Run two ad-blocking resolvers</h3>
+    <p class="yours" data-if="dnsTwo">In your plan: AdGuard Home on <b>{{DNS1_HOST}}</b> and a replica on <b>{{DNS2_HOST}}</b>, so a reboot of either never takes name resolution down.</p>
+    <p class="yours" data-if="!dnsTwo">Your plan doesn’t have two resolvers placed. With one, every reboot of that laptop takes the house offline. Add both AdGuard labels on the <a href="#plan">Plan page</a>.</p>
+    <p>A rootless process can’t bind port 53 until you lower the unprivileged port floor. Host networking then lets AdGuard see each client’s real address.</p>
+    <pre data-on="both">echo 'net.ipv4.ip_unprivileged_port_start=53' | sudo tee /etc/sysctl.d/50-unprivileged-ports.conf
+sudo sysctl --system
+mkdir -p {{APPDATA}}/adguard/{work,conf} ~/.config/containers/systemd/adguard</pre>
+    <pre data-file="~/.config/containers/systemd/adguard/adguard.container">[Unit]
+Description=AdGuard Home
+
+[Container]
+Image=docker.io/adguard/adguardhome:latest
+ContainerName=adguard
+Network=host
+Volume={{APPDATA}}/adguard/work:/opt/adguardhome/work
+Volume={{APPDATA}}/adguard/conf:/opt/adguardhome/conf
+AutoUpdate=registry
+
+[Service]
+Restart=always
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target</pre>
+    <pre data-on="both">systemctl --user daemon-reload &amp;&amp; systemctl --user start adguard.service</pre>
+    <ul>
+      <li>In the setup wizard, bind DNS to the laptop’s home address and its Tailscale address instead of all interfaces.</li>
+      <li>Router DHCP settings: hand out <code>{{DNS1_IP}}</code> and <code>{{DNS2_IP}}</code> as the DNS servers.</li>
+      <li>Tailscale admin console, DNS page: add both laptops’ Tailscale addresses as global nameservers and turn on “Override DNS servers”. Your phone then gets ad-blocking on mobile data too.</li>
+      <li>Keep the replica’s settings in step with <code>adguardhome-sync</code>.</li>
+    </ul>
+    <p>Then break the loop. The laptops must not resolve names through their own containers, or a cold start can’t pull an image.</p>
+    <pre data-on="both">sudo tailscale set --accept-dns=false</pre>
+    <p>Give each laptop a fixed upstream resolver, such as the router or a public one, in its own network configuration.</p>
+  </section>
+
+  <section class="step" id="net-share">
+    <h3>Let someone outside the tailnet watch</h3>
+    <p>For a relative who wants Jellyfin, share that one machine or Service to their Tailscale account from the admin console. They install Tailscale and can reach that and nothing else. I’d avoid publishing Jellyfin on the open internet from a home connection.</p>
+  </section>
+</section>
+
+<!-- ======================= MIGRATE ======================= -->
+<section class="view" data-view="migrate" hidden>
+  <h1>Move workloads</h1>
+  <p class="lede">Everything runs on {{A_HOST}} today. Move one service at a time, cold: stop its unit, copy its data, start it on the other side with the same image and the same paths, check it, then retire the original. Upgrades come afterwards, never during the move.</p>
+  <div class="cols wide" id="mig-plan"></div>
+
+  <section class="step" id="mg-git">
+    <h3>Put the unit files in Git, as Quadlet</h3>
+    <p>This doubles as your inventory. Quadlet reads <code>~/.config/containers/systemd</code> and its subdirectories, so that directory becomes the repository, with one folder per app.</p>
+    <pre data-on="a">cd ~/.config/containers/systemd &amp;&amp; git init
+printf '*.env\n' &gt; .gitignore
+git add . &amp;&amp; git commit -m "Units as they run on {{A_HOST}} today"</pre>
+    <p>If today’s units were written by <code>podman generate systemd</code>, or are hand-written services that call <code>podman run</code>, convert each one as it moves. The generator is deprecated and a Quadlet file is a fraction of the length. These two commands give you what to translate:</p>
+    <pre data-on="a">podman ps --format '{{.Names}}\t{{.Image}}' | sort
+podman inspect --format '{{.Config.CreateCommand}}' NAME</pre>
+    <pre data-file="~/.config/containers/systemd/rss/rss.container (an example, using FreshRSS)">[Unit]
+Description=RSS reader
+
+[Container]
+Image=docker.io/freshrss/freshrss:latest
+ContainerName=rss
+PublishPort=127.0.0.1:8080:80
+Volume={{APPDATA}}/rss/data:/var/www/FreshRSS/data
+AutoUpdate=registry
+
+[Service]
+Restart=always
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target</pre>
+    <ul>
+      <li>Write image names in full, registry included. <code>AutoUpdate</code> requires it.</li>
+      <li>Pin a tag you choose, so both laptops pull the same thing.</li>
+      <li><code>TimeoutStartSec</code> gives the first start time to pull the image. The default 90 seconds isn’t enough for large ones.</li>
+      <li>If a unit doesn’t appear after a reload, the generator rejected the file. <code>/usr/lib/systemd/system-generators/podman-system-generator --user --dryrun</code> prints why.</li>
+    </ul>
+  </section>
+
+  <section class="step" id="mg-snapshot">
+    <h3>Take a full copy before touching anything</h3>
+    <p>A stopped service gives a consistent copy, with no half-written SQLite files. Write the archive to the USB drive if it’s plugged in here, or to any disk with room. <code>sudo</code> lets tar read files owned by container sub-IDs.</p>
+    <pre data-on="a">UNITS="jellyfin sonarr radarr prowlarr rss actual couchdb"     # your unit names
+systemctl --user stop $UNITS
+sudo tar -czpf /mnt/usb/pre-move-$(date +%F).tar.gz {{APPDATA}} \
+  ~/.config/containers/systemd ~/.local/share/containers/storage/volumes
+systemctl --user start $UNITS</pre>
+    <p>Drop the last path if you use no named volumes.</p>
+  </section>
+
+  <section class="step" id="mg-contexts">
+    <h3>Drive both laptops from one terminal</h3>
+    <pre data-on="ws">podman system connection add {{A_HOST}} ssh://{{USER}}@{{A_HOST}}/run/user/{{PUID}}/podman/podman.sock
+podman system connection add {{B_HOST}} ssh://{{USER}}@{{B_HOST}}/run/user/{{PUID}}/podman/podman.sock
+podman --connection {{B_HOST}} ps
+ssh {{USER}}@{{B_HOST}} systemctl --user status jellyfin.service</pre>
+    <p>The connection uses the <code>podman.socket</code> you enabled for your user on each laptop. Starting and stopping stays with <code>systemctl --user</code> over SSH, because systemd owns the containers.</p>
+  </section>
+
+  <section class="step" id="mg-recipe">
+    <h3>Move one service</h3>
+    <p>The example uses the RSS reader, a good first candidate because nobody misses it for an hour. Substitute the name for each later move.</p>
+    <pre data-on="b">echo '{{USER}} ALL=(root) NOPASSWD: /usr/bin/rsync' | sudo tee /etc/sudoers.d/migrate-rsync   # remove when done</pre>
+    <pre data-on="a">systemctl --user stop rss.service
+sudo rsync -aHAX --numeric-ids --info=progress2 --rsync-path="sudo rsync" \
+  {{APPDATA}}/rss/ {{USER}}@{{B_IP}}:{{APPDATA}}/rss/
+rsync -a ~/.config/containers/systemd/rss/ {{USER}}@{{B_IP}}:.config/containers/systemd/rss/</pre>
+    <p><code>--numeric-ids</code> carries sub-ID ownership across unchanged, which is why the ranges had to match. If the service keeps its data in a named volume, stream that across instead:</p>
+    <pre data-on="a">podman volume export rss-data | ssh {{USER}}@{{B_IP}} 'podman volume create rss-data &amp;&amp; podman volume import rss-data -'</pre>
+    <pre data-on="b">systemctl --user daemon-reload
+systemctl --user start rss.service
+journalctl --user -u rss.service -n 50 -f</pre>
+    <p>Check it in the browser. Then retire the original so it can’t start again by accident, and keep its data for a week before deleting.</p>
+    <pre data-on="a">mkdir -p ~/quadlet-retired &amp;&amp; mv ~/.config/containers/systemd/rss ~/quadlet-retired/
+systemctl --user daemon-reload</pre>
+  </section>
+
+  <section class="step" id="mg-repoint">
+    <h3>Re-point everything that used to say localhost</h3>
+    <p>Containers that shared a Podman network or pod on one machine now sit on two. Anything addressed by container name across that gap needs a real address. With Tailscale Service names the client URLs don’t change; otherwise use the host names.</p>
+    <ul>
+      <li>Sonarr and Radarr, Connect: Jellyfin at <code>http://{{JF_HOST}}:8096</code> for library refreshes.</li>
+      <li>Seerr: Jellyfin on {{JF_HOST}}, Sonarr and Radarr on {{ARR_HOST}}.</li>
+      <li>Obsidian LiveSync on every device: CouchDB at <code>{{COUCH_HOST}}:5984</code>.</li>
+      <li>Actual clients: the server URL.</li>
+      <li>Beszel: add {{B_HOST}} as a system in the hub and start an agent there with the hub’s key and your user’s Podman socket.</li>
+      <li>Bookmarks, phone apps and any uptime monitors.</li>
+    </ul>
+  </section>
+
+  <section class="step" id="mg-notes">
+    <h3>Notes for each thing you run</h3>
+    <div class="tablewrap wide"><table>
+      <tr><th>Service</th><th>Copy</th><th>Watch for</th></tr>
+      <tr><td>Jellyfin</td><td>Config directory</td><td>Keep library paths inside the container identical or it treats every file as new. Move on the version you run now. Jellyfin 12.0 accepts upgrades only from 10.10.7 or a 10.11 release. Turn hardware acceleration on after the move.</td></tr>
+      <tr><td>Arr stack and download client</td><td>Each app’s config, including the torrent client’s resume data</td><td>Pause torrents first. Keep the same <code>/data</code> paths. Force a recheck on a few torrents after the start.</td></tr>
+      <tr><td>CouchDB</td><td>Data directory and <code>local.ini</code></td><td>Same admin credentials. For zero downtime, replicate to a fresh instance instead and switch clients when it catches up.</td></tr>
+      <tr><td>Actual Budget</td><td>Its data directory</td><td>Export a backup from the client first.</td></tr>
+      <tr><td>Beszel hub</td><td>Its data directory</td><td>Agents reconnect once the hub address and key match.</td></tr>
+      <tr><td>RSS reader</td><td>Database and config</td><td>Nothing special.</td></tr>
+      <tr><td>Hermes</td><td>Its data volume</td><td>I’ve assumed this is Hermes Agent, whose official image keeps everything in the volume mounted at <code>/opt/data</code>. If yours is a different Hermes, copy whatever it mounts.</td></tr>
+      <tr><td>Samba</td><td><code>smb.conf</code></td><td>Recreate users with <code>smbpasswd</code>.</td></tr>
+    </table></div>
+  </section>
+
+  <section class="step" id="mg-media">
+    <h3>Move the library, if your plan moves it</h3>
+    <p class="yours" data-if="mediaStays">Your plan keeps the library on {{A_HOST}}’s own disk. Skip this step.</p>
+    <div data-if="mediaToOther">
+      <p class="yours">Your plan moves the library to <b>{{MEDIA_HOST}}</b>. Copy in two passes so the outage is minutes, not hours.</p>
+      <pre data-on="a">rsync -aH --info=progress2 {{DATA}}/ {{USER}}@{{MEDIA_IP}}:{{DATA}}/        # first pass, everything still running
+# stop the arr stack, the download client and Jellyfin, then:
+rsync -aH --delete --info=progress2 {{DATA}}/ {{USER}}@{{MEDIA_IP}}:{{DATA}}/</pre>
+    </div>
+    <div data-if="mediaToUsbLocal">
+      <p class="yours">Your plan moves the library onto the USB drive, which stays plugged into {{A_HOST}}. Copy it across locally in two passes, then swap the mount.</p>
+      <pre data-on="a">sudo rsync -aH --info=progress2 {{DATA}}/ /mnt/usb/data/          # first pass, everything still running
+# stop the arr stack, the download client and Jellyfin, then:
+sudo rsync -aH --delete --info=progress2 {{DATA}}/ /mnt/usb/data/
+# move the old directory aside and bind-mount the drive at {{DATA}} (phase 4, step 2)</pre>
+    </div>
+    <p><code>-H</code> keeps hardlinks as hardlinks. Without it, every file that is still seeding arrives twice.</p>
+  </section>
+</section>
+
+<!-- ======================= IMMICH ======================= -->
+<section class="view" data-view="immich" hidden>
+  <h1>Add Immich</h1>
+  <p class="lede">Immich is the heaviest thing you’re adding: a Postgres database, a server that builds thumbnails and transcodes video, and a machine-learning service that takes a gigabyte or two by itself. It’s also the first service here that holds data you can’t download again.</p>
+  <p class="yours" id="immich-yours"></p>
+  <dl class="facts wide">
+    <div><dt>Memory</dt><dd>6 GB minimum, 8 GB recommended. 4 GB works with machine learning off.</dd></div>
+    <div><dt>CPU</dt><dd>2 cores minimum, 4 recommended. ML needs x86-64-v2.</dd></div>
+    <div><dt>Database</dt><dd>Local SSD preferred. Never a network share.</dd></div>
+    <div><dt>Extra space</dt><dd>Thumbnails and transcodes add 10 to 20%.</dd></div>
+  </dl>
+  <p class="note warn">Immich’s team supports the Docker Compose install only. Running it under Podman is a community path: it works well, and you own the translation. Save the release’s compose file next to your units and compare it again at every major release.</p>
+
+  <section class="step" id="im-install">
+    <h3>Translate the release’s compose file into four units</h3>
+    <pre data-on="im">mkdir -p ~/.config/containers/systemd/immich {{APPDATA}}/immich/postgres
+cd ~/.config/containers/systemd/immich
+wget -O upstream-compose.yml https://github.com/immich-app/immich/releases/latest/download/docker-compose.yml
+grep -n 'image:' upstream-compose.yml</pre>
+    <p>The <code>grep</code> shows the exact images this release expects. Copy the <code>database</code> and <code>redis</code> image references into the two units below as they are; the database one is pinned to a build with the vector extension Immich needs.</p>
+    <pre data-file="immich.network">[Network]
+NetworkName=immich</pre>
+    <pre data-file="immich.env (keep it out of Git)">TZ={{TZ}}
+DB_PASSWORD=use-a-long-random-string-of-letters-and-digits
+DB_USERNAME=postgres
+DB_DATABASE_NAME=immich
+DB_HOSTNAME=immich_postgres
+REDIS_HOSTNAME=immich_redis
+POSTGRES_PASSWORD=the-same-value-as-DB_PASSWORD
+POSTGRES_USER=postgres
+POSTGRES_DB=immich
+POSTGRES_INITDB_ARGS=--data-checksums</pre>
+    <p class="yours" data-if="imOnHdd">Your plan puts Immich’s database on a spinning disk in {{IM_HOST}}. Add <code>DB_STORAGE_TYPE=HDD</code> to the env file.</p>
+    <pre data-file="immich-database.container">[Unit]
+Description=Immich database
+
+[Container]
+Image=COPY-THE-database-IMAGE-FROM-upstream-compose.yml
+ContainerName=immich_postgres
+Network=immich.network
+Volume={{APPDATA}}/immich/postgres:/var/lib/postgresql/data
+ShmSize=128m
+EnvironmentFile=%h/.config/containers/systemd/immich/immich.env
+
+[Service]
+Restart=always
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target</pre>
+    <pre data-file="immich-redis.container">[Unit]
+Description=Immich cache
+
+[Container]
+Image=COPY-THE-redis-IMAGE-FROM-upstream-compose.yml
+ContainerName=immich_redis
+Network=immich.network
+
+[Service]
+Restart=always
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target</pre>
+    <pre data-file="immich-server.container">[Unit]
+Description=Immich server
+Requires=immich-database.service immich-redis.service
+After=immich-database.service immich-redis.service
+RequiresMountsFor=/srv/photos
+
+[Container]
+Image=ghcr.io/immich-app/immich-server:v3
+ContainerName=immich_server
+Network=immich.network
+PublishPort=2283:2283
+Volume=/srv/photos:/data
+Volume=/etc/localtime:/etc/localtime:ro
+EnvironmentFile=%h/.config/containers/systemd/immich/immich.env
+
+[Service]
+Restart=always
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target</pre>
+    <pre data-file="immich-machine-learning.container">[Unit]
+Description=Immich machine learning
+
+[Container]
+Image=ghcr.io/immich-app/immich-machine-learning:v3
+ContainerName=immich-machine-learning
+Network=immich.network
+Volume=immich-model-cache:/cache
+EnvironmentFile=%h/.config/containers/systemd/immich/immich.env
+
+[Service]
+Restart=always
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target</pre>
+    <pre data-on="im">systemctl --user daemon-reload
+systemctl --user start immich-server.service immich-machine-learning.service
+systemctl --user status 'immich-*' --no-pager</pre>
+    <p>Open <code>http://{{IM_HOST}}:2283</code> and create the admin account. The container names matter: the server finds the database and cache through the two host names in the env file, and finds machine learning at its default address because that container is named <code>immich-machine-learning</code>. On Podman 5 a pod works too; a network keeps the upstream host names and also runs on Podman 4.</p>
+    <p>The database directory ends up owned by a sub-ID, because Postgres runs as its own user inside the container. That’s expected. Leave it alone and back up Immich’s own dumps instead (last step on this page).</p>
+  </section>
+
+  <section class="step" id="im-hw">
+    <h3>Turn on hardware transcoding</h3>
+    <p>Add two lines to the <code>[Container]</code> section of <code>immich-server.container</code>. They hand the render device to the container and keep your <code>render</code> group membership inside it.</p>
+    <pre data-file="immich-server.container, under [Container]">AddDevice=/dev/dri/renderD128
+GroupAdd=keep-groups</pre>
+    <pre data-on="im">systemctl --user daemon-reload &amp;&amp; systemctl --user restart immich-server.service</pre>
+    <p>Then choose Quick Sync (Intel) or VAAPI (AMD and older Intel) under Administration, Settings, Video transcoding. Machine learning stays on the CPU by default. On Intel you can move it to the graphics chip with the <code>v3-openvino</code> image tag and the same two lines in its unit; I’d leave that until you see whether the first import drags.</p>
+  </section>
+
+  <section class="step" id="im-ml">
+    <h3>Place machine learning: local, remote or off</h3>
+    <div data-if="mlRemote">
+      <p class="yours">Your plan runs machine learning on <b>{{ML_HOST}}</b>, away from the server on <b>{{IM_HOST}}</b>.</p>
+      <pre data-file="~/.config/containers/systemd/immich-ml/immich-machine-learning.container" data-on="ml">[Unit]
+Description=Immich machine learning for {{IM_HOST}}
+
+[Container]
+Image=ghcr.io/immich-app/immich-machine-learning:v3
+ContainerName=immich-machine-learning
+PublishPort={{ML_IP}}:3003:3003
+Volume=immich-model-cache:/cache
+
+[Service]
+Restart=always
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target</pre>
+      <p>Start it on {{ML_HOST}}. In Immich, open Administration, Settings, Machine learning and add <code>http://{{ML_IP}}:3003</code>. Then delete <code>immich-machine-learning.container</code> from {{IM_HOST}} to free that memory, or keep both addresses so jobs fall back to the local container when {{ML_HOST}} is down.</p>
+      <ul>
+        <li>The ML container has no authentication. Publish it on the home address only, as above.</li>
+        <li>Update both sides together. Mismatched versions misbehave.</li>
+      </ul>
+    </div>
+    <div data-if="mlLocal">
+      <p class="yours">Your plan keeps machine learning next to the server on <b>{{IM_HOST}}</b>. That’s the four units as written above, so there’s nothing to change.</p>
+      <p>If {{IM_HOST}} runs short of memory during the first import, move the yellow label to the other laptop on the <a href="#plan">Plan page</a> and this step becomes the remote recipe.</p>
+    </div>
+    <div data-if="mlOff">
+      <p class="yours">Your plan parks machine learning.</p>
+      <p>Switch it off under Administration, Settings, Machine learning, and leave out <code>immich-machine-learning.container</code>. You lose smart search, face grouping and duplicate detection. The timeline, albums, map and phone backup all still work.</p>
+    </div>
+  </section>
+
+  <section class="step" id="im-import">
+    <h3>Bring your photos in</h3>
+    <ul>
+      <li><strong>Phones.</strong> Install the app, sign in and enable backup. In the app’s networking settings, set <code>http://{{IM_IP}}:2283</code> as the home Wi-Fi address and your tailnet URL as the external one, and it switches by itself.</li>
+      <li><strong>Folders you already have,</strong> such as the Samba share. Mount them read-only and add them as an external library, so Immich indexes them where they are.</li>
+      <li><strong>Google Takeout or loose folders</strong> you want inside Immich. <code>immich-go</code> reads Takeout archives with their metadata; the official CLI does <code>immich upload --recursive /path</code>.</li>
+    </ul>
+    <pre data-file="immich-server.container, under [Container]">Volume=/srv/share/photos:/mnt/library/share:ro</pre>
+    <p>The first import of a large library means hours of thumbnails, video transcodes and ML. Under Administration, Jobs, lower the concurrency (2 for thumbnails, 1 for the ML jobs) so the laptop stays cool and responsive, and let it run overnight.</p>
+  </section>
+
+  <section class="step" id="im-restore">
+    <h3>Make it restorable</h3>
+    <ul>
+      <li><strong>Database.</strong> Immich writes scheduled dumps into <code>/srv/photos/backups</code>. Check the schedule under Administration, Settings, Backup. Never copy the live Postgres directory.</li>
+      <li><strong>Files.</strong> Back up all of <code>/srv/photos</code> except <code>thumbs/</code> and <code>encoded-video/</code>, which Immich can rebuild.</li>
+      <li><strong>Upgrades.</strong> Keep the image tag on a major line such as <code>v3</code> and leave <code>AutoUpdate</code> off for these units. Read the release notes, download the release’s compose file again and compare it with the one you saved, then upgrade the morning after a good backup.</li>
+    </ul>
+    <p><a href="#backups">Phase 9</a> wires this into the nightly job.</p>
+  </section>
+</section>
+
+<!-- ======================= MEDIA ======================= -->
+<section class="view" data-view="media" hidden>
+  <h1>Tune the media stack</h1>
+  <p class="lede">Most Jellyfin trouble on old hardware is transcoding that didn’t need to happen. Two aims: the better graphics chip does the transcoding that’s unavoidable, and the library holds files your players can take as they are.</p>
+
+  <h2 style="margin-top:0">What each laptop can transcode in hardware</h2>
+  <div class="tablewrap wide" id="codec"></div>
+  <p class="note" id="codec-note"></p>
+
+  <section class="step" id="md-jf">
+    <h3>Give Jellyfin the graphics chip</h3>
+    <pre data-file="~/.config/containers/systemd/jellyfin/jellyfin.container" data-on="jf">[Unit]
+Description=Jellyfin
+RequiresMountsFor={{DATA}}/media
+
+[Container]
+Image=docker.io/jellyfin/jellyfin:latest
+ContainerName=jellyfin
+PublishPort=8096:8096
+Volume={{APPDATA}}/jellyfin/config:/config
+Volume={{APPDATA}}/jellyfin/cache:/cache
+Volume={{DATA}}/media:/data/media:ro
+AddDevice=/dev/dri/renderD128
+GroupAdd=keep-groups
+
+[Service]
+Restart=always
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target</pre>
+    <p>Pin the image to the version you run today. <code>RequiresMountsFor</code> holds Jellyfin back until the library is mounted, which matters when it arrives over the network; test that once after a cold boot. Jellyfin runs as root inside the container, which is you on the host, so it needs no user line.</p>
+    <p id="jf-howto"></p>
+    <pre data-on="jf">sudo intel_gpu_top          # Intel: the Video row should be busy during a transcode
+podman exec jellyfin /usr/lib/jellyfin-ffmpeg/vainfo --display drm --device /dev/dri/renderD128 | head -30</pre>
+    <p>Keep the transcode cache on SSD, or in memory if there’s room to spare. Never on the USB drive.</p>
+  </section>
+
+  <section class="step" id="md-direct">
+    <h3>Make transcoding rare</h3>
+    <ul>
+      <li><strong>Players.</strong> Set home quality to maximum. TV and phone apps decode HEVC natively; browsers are the weakest player, so use the desktop app on computers.</li>
+      <li><strong>Library.</strong> In Sonarr and Radarr, prefer what your players handle: 1080p, H.264 or 8-bit HEVC, SDR. TRaSH Guides publishes quality profiles for this, and Recyclarr keeps them synced.</li>
+      <li><strong>Subtitles.</strong> Image subtitles force a full video transcode to burn them in. Prefer text subtitles; Bazarr fetches them.</li>
+      <li><strong>Away from home.</strong> Set a remote bitrate limit per user that fits your upload speed. That’s the transcoding you can’t avoid, and where hardware acceleration earns its keep.</li>
+    </ul>
+  </section>
+
+  <section class="step" id="md-arr">
+    <h3>Check that hardlinks work</h3>
+    <pre data-cap="In the Sonarr, Radarr and download client units">Volume={{APPDATA}}/sonarr:/config
+Volume={{DATA}}:/data</pre>
+    <p>Download categories save to <code>/data/torrents/tv</code>, root folders point at <code>/data/media/tv</code>, and no remote path mapping is needed because every container sees the same <code>/data</code>.</p>
+    <p>Ownership has to agree too. Images that drop to a user given by <code>PUID</code> and <code>PGID</code> are run rootless in one of two ways: both set to 0, so the app is container root and therefore you; or both left at 1000 with <code>UserNS=keep-id:uid=1000,gid=1000</code>, which maps that ID onto yours. Keep whichever you use today and use it on both laptops.</p>
+    <pre data-on="media"># imported files that still seed should have a link count of 2 or more
+find {{DATA}}/media -type f -links 1 -size +200M | head
+stat -c '%h links  %n' {{DATA}}/media/movies/*/*.mkv | head</pre>
+    <p>A long list straight after an import means hardlinks are failing, usually because of two separate mounts. Files whose torrents you’ve removed show a count of 1 legitimately.</p>
+  </section>
+
+  <section class="step" id="md-dl">
+    <h3>Keep the download client polite</h3>
+    <ul>
+      <li>Run it inside the VPN container’s network with <code>Network=container:gluetun</code>, make its unit require the VPN unit, and bind the client to the tunnel interface so nothing leaks if the VPN drops.</li>
+      <li>Put the incomplete folder on the same filesystem, at <code>/data/torrents/incomplete</code>.</li>
+      <li>Schedule heavy downloading and unpacking overnight with the client’s alternative speed limits, so it never competes with someone watching.</li>
+      <li data-if="mediaOnSlow">Your media sits on a spinning disk. Cap active torrents and connections: lots of small random writes make a single old disk crawl while Jellyfin streams from it.</li>
+    </ul>
+  </section>
+</section>
+
+<!-- ======================= BACKUPS ======================= -->
+<section class="view" data-view="backups" hidden>
+  <h1>Back everything up</h1>
+  <p class="lede">Splitting across two machines adds a second thing that can fail. This phase makes that safe. The USB drive becomes the second copy of everything you can’t download again, and a small encrypted repository outside the house is the third.</p>
+
+  <h2 style="margin-top:0">Your copies, by kind of data</h2>
+  <div class="tablewrap wide" id="bkmap"></div>
+  <p class="note warn" data-if="noBackup">Your plan has no backup target. The commands below assume the USB drive; set one on the <a href="#plan">Plan page</a>.</p>
+
+  <section class="step" id="bk-repo">
+    <h3>Create the repositories</h3>
+    <p>restic encrypts and deduplicates, and treats a local disk, another machine over SSH and a cloud bucket alike. Each laptop gets its own repository on {{BK_HOST}}.</p>
+    <pre data-on="bk">sudo apt install -y restic
+openssl rand -base64 32 | sudo tee /root/.restic-pass &gt;/dev/null &amp;&amp; sudo chmod 600 /root/.restic-pass
+sudo mkdir -p {{BK_PATH}} &amp;&amp; sudo chown {{PUID}}:{{PGID}} {{BK_PATH}}
+sudo restic -r {{BK_PATH}}/{{BK_HOST}} --password-file /root/.restic-pass init</pre>
+    <pre data-on="nobk">sudo apt install -y restic
+sudo ssh-keygen -t ed25519 -N '' -f /root/.ssh/id_ed25519
+sudo cat /root/.ssh/id_ed25519.pub        # append this line to ~{{USER}}/.ssh/authorized_keys on {{BK_HOST}}
+# copy /root/.restic-pass over from {{BK_HOST}}, so either laptop can restore the other's data
+sudo restic -r sftp:{{USER}}@{{BK_IP}}:{{BK_PATH}}/{{NOBK_HOST}} --password-file /root/.restic-pass init</pre>
+    <p class="note warn">Store the password in two places that don’t depend on these laptops: your password manager and a sheet of paper. If the password lives only in Vaultwarden and Vaultwarden lives only in the backup, you’re locked out of both.</p>
+    <p>For the copy outside the house, any S3-compatible bucket or an SSH box at a relative’s home works. The provider only ever sees ciphertext. It needs room for the photos plus about 20 GB.</p>
+    <pre data-on="both">export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...
+sudo -E restic -r s3:https://s3.example.com/homelab-$(hostname) --password-file /root/.restic-pass init</pre>
+  </section>
+
+  <section class="step" id="bk-script">
+    <h3>Install one script on each laptop</h3>
+    <p>It runs as root, so restic can read files owned by container sub-IDs, and it reaches into your user session to stop and start units.</p>
+    <pre data-file="/usr/local/sbin/backup-nightly" data-on="both">#!/bin/bash
+set -uo pipefail
+export RESTIC_PASSWORD_FILE=/root/.restic-pass
+REPO="{{BK_PATH}}/$(hostname)"                                # on {{BK_HOST}}
+# REPO="sftp:{{USER}}@{{BK_IP}}:{{BK_PATH}}/$(hostname)"      # on {{NOBK_HOST}}
+NTFY="http://{{NTFY_HOST}}:2586/homelab"                      # your ntfy topic; any webhook works
+STOP="actual vaultwarden sonarr radarr prowlarr"              # units whose data must be still while copied
+H=/home/{{USER}}
+
+each() { for u in $STOP; do sudo -u {{USER}} XDG_RUNTIME_DIR=/run/user/{{PUID}} systemctl --user "$1" "$u.service" 2&gt;/dev/null; done; }
+fail() { each start; curl -fsS -H "Priority: high" -d "Backup FAILED on $(hostname): $1" "$NTFY"; exit 1; }
+
+PATHS=""
+for p in {{APPDATA}} /srv/photos $H/.config/containers/systemd $H/.local/share/containers/storage/volumes; do
+  [ -e "$p" ] &amp;&amp; PATHS="$PATHS $p"
+done
+
+each stop
+restic -r "$REPO" backup $PATHS --exclude-caches --tag nightly \
+  --exclude /srv/photos/thumbs --exclude /srv/photos/encoded-video \
+  --exclude "{{APPDATA}}/immich/postgres" || fail backup
+each start
+
+restic -r "$REPO" forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune || fail prune
+restic -r "$REPO" check --read-data-subset=2% || fail check
+curl -fsS -d "Backup ok on $(hostname)" "$NTFY"</pre>
+    <pre data-on="both">sudo chmod 700 /usr/local/sbin/backup-nightly
+echo '15 3 * * * root /usr/local/sbin/backup-nightly &gt;&gt; /var/log/backup-nightly.log 2&gt;&amp;1' | sudo tee /etc/cron.d/backup-nightly</pre>
+    <p>Start the second laptop an hour later (<code>15 4</code>) so the two jobs don’t write to the same disk at once. For the copy outside the house, add a second <code>restic backup</code> line aimed at that repository; weekly is enough to begin with.</p>
+  </section>
+
+  <section class="step" id="bk-care">
+    <h3>Know which data needs care</h3>
+    <div class="tablewrap wide"><table>
+      <tr><th>Data</th><th>How to copy it safely</th></tr>
+      <tr><td>Immich</td><td>Its own scheduled dumps in <code>/srv/photos/backups</code> cover the database. The script skips the live Postgres directory.</td></tr>
+      <tr><td>Other Postgres or MariaDB containers</td><td>Dump before the restic line: <code>sudo -u {{USER}} podman exec &lt;db&gt; pg_dumpall -U &lt;user&gt; &gt; {{APPDATA}}/&lt;app&gt;/dump.sql</code>.</td></tr>
+      <tr><td>SQLite apps: arr stack, Jellyfin, Vaultwarden, Actual, Beszel</td><td>Stop them for the minute the backup takes (the STOP list), or rely on the app’s own scheduled backup files where it writes them.</td></tr>
+      <tr><td>CouchDB</td><td>Its data files are append-only and safe to copy while it runs.</td></tr>
+      <tr><td>Unit files</td><td>Push <code>~/.config/containers/systemd</code> to a private Git remote as well.</td></tr>
+    </table></div>
+  </section>
+
+  <section class="step" id="bk-drill">
+    <h3>Restore something today</h3>
+    <pre data-on="bk">sudo restic -r {{BK_PATH}}/$(hostname) --password-file /root/.restic-pass snapshots
+sudo restic -r {{BK_PATH}}/$(hostname) --password-file /root/.restic-pass restore latest \
+  --target /tmp/restore-test --include {{APPDATA}}/actual
+sudo du -sh /tmp/restore-test &amp;&amp; sudo rm -rf /tmp/restore-test</pre>
+    <p>Better still, start the app from the restored copy on the other laptop. For Immich, walk through its restore procedure once in a scratch VM. Then put a reminder in your calendar to repeat this every three months. A backup you’ve never restored is a guess.</p>
+  </section>
+</section>
+
+<!-- ======================= OPS ======================= -->
+<section class="view" data-view="ops" hidden>
+  <h1>Monitor and maintain</h1>
+  <p class="lede">You already run Beszel. Extend it to both machines, add the hardware signals that matter on old laptops, and settle an update routine around what Podman already gives you.</p>
+
+  <section class="step" id="op-beszel">
+    <h3>Put Beszel on both, with disk health and battery</h3>
+    <p>The hub stays on {{BESZEL_HOST}} and an agent runs on each laptop. Beszel reads S.M.A.R.T. data, temperatures and battery charge, which are the three ways an old laptop warns you before it fails.</p>
+    <ul>
+      <li>Add {{B_HOST}} as a system in the hub and turn the agent snippet it generates, which embeds the hub’s key, into a unit.</li>
+      <li>The agent reads container stats through your user’s Podman socket. Mount <code>/run/user/{{PUID}}/podman/podman.sock</code> read-only where Beszel’s instructions show the Docker socket.</li>
+      <li>S.M.A.R.T. needs the agent to see the disks. Follow Beszel’s S.M.A.R.T. page for the extra device access, and include the USB drive.</li>
+      <li>Alerts worth having: system down, disk above 85%, memory above 90% for ten minutes, temperature above 85 °C for ten minutes, and battery below 30%, which means the mains has been out for a while.</li>
+    </ul>
+  </section>
+
+  <section class="step" id="op-uptime">
+    <h3>Watch the services as well as the hosts</h3>
+    <p>Uptime Kuma checks that each app answers. Add a push monitor for each nightly backup: the script pings it on success, and you’re alerted when the ping doesn’t arrive. Send everything through ntfy so alerts reach your phone over the tailnet.</p>
+  </section>
+
+  <section class="step" id="op-updates">
+    <h3>Settle an update routine</h3>
+    <p>Podman has this built in. A nightly timer checks every unit that sets <code>AutoUpdate=registry</code>. When a newer image exists for its tag, Podman pulls it and restarts the unit, and goes back to the previous image if the unit fails to start.</p>
+    <ul>
+      <li>Pin a major tag in each unit, so unattended updates stay inside one release line.</li>
+      <li>Set <code>AutoUpdate=registry</code> on the small services.</li>
+      <li>Leave it off for Immich, Jellyfin and anything that migrates a database between versions. Update those by hand after reading the release notes and confirming last night’s backup.</li>
+      <li>Debian’s unattended-upgrades handles security patches. Reboot monthly for kernels, one laptop at a time.</li>
+    </ul>
+    <pre data-on="both">podman auto-update --dry-run                      # what would change tonight
+systemctl --user list-timers podman-auto-update.timer
+podman image prune -af --filter "until=336h"
+sudo journalctl --vacuum-size=500M</pre>
+  </section>
+
+  <section class="step" id="op-limits">
+    <h3>Stop one container starving the rest</h3>
+    <pre data-cap="In a .container file">[Service]
+MemoryMax=3G
+CPUQuota=300%</pre>
+    <p>These are plain systemd settings. Memory limits apply to rootless units as they stand. CPU limits need the cpu controller delegated to user sessions:</p>
+    <pre data-on="both">sudo mkdir -p /etc/systemd/system/user@.service.d
+printf '[Service]\nDelegate=cpu cpuset io memory pids\n' | sudo tee /etc/systemd/system/user@.service.d/delegate.conf
+sudo systemctl daemon-reload        # applies from the next reboot</pre>
+    <p>Useful on Immich’s server and machine learning, and on the download client. If you limit Immich’s Postgres, its documentation asks for at least 2 GB.</p>
+  </section>
+
+  <section class="step" id="op-power">
+    <h3>Rehearse a power cut</h3>
+    <ul>
+      <li>Pull both plugs for a minute. With batteries in, nothing should notice.</li>
+      <li>Shut both down and cold-start them without logging in. Does every container come back? That’s what lingering is for. Does {{JF_HOST}} find the library? Does DNS answer before containers need it?</li>
+      <li>Put the router on a small DC UPS. Otherwise the laptops stay up and the network doesn’t.</li>
+    </ul>
+  </section>
+
+  <section class="step" id="op-failover">
+    <h3>Rehearse losing a laptop</h3>
+    <p>Two laptops can’t give you automatic failover, for the reasons in the Proxmox comparison in <a href="#os">phase 3</a>. They can give you a short manual one that you’ve practised.</p>
+    <ul>
+      <li>Both laptops hold the whole Git repository of unit files, so either can run any service.</li>
+      <li>The survivor restores that service’s data from the dead laptop’s repository on the backup drive, then starts its unit.</li>
+      <li>With Tailscale Service names, advertise the name from the survivor and every client follows.</li>
+    </ul>
+    <pre data-cap="On the surviving laptop, with the backup drive plugged in">sudo restic -r {{BK_PATH}}/{{A_HOST}} --password-file /root/.restic-pass restore latest --target / --include {{APPDATA}}/actual
+systemctl --user daemon-reload &amp;&amp; systemctl --user start actual.service</pre>
+    <p>The example assumes {{A_HOST}} is the one that died. Time yourself once. Where an hour of downtime matters, CouchDB can replicate continuously to a second instance on the other laptop, which gives your notes a standby that’s always current.</p>
+  </section>
+
+  <section class="step" id="op-security">
+    <h3>Keep the blast radius small</h3>
+    <ul>
+      <li>Rootless already removes the largest risk. There’s no root daemon, and a container that breaks out lands in your user account.</li>
+      <li>No forwarded ports. In Tailscale’s access rules, your own devices reach everything and shared users reach only Jellyfin and the request page.</li>
+      <li>Keep the Podman socket out of every container except the Beszel agent, and mount it read-only there.</li>
+      <li>Hermes can run commands, assuming it’s Hermes Agent. Give it its own sandbox, never your Podman socket.<span data-if="hermesWithPhotos"> In your plan it shares {{HERMES_HOST}} with your photos; I’d move it to the other laptop.</span></li>
+      <li>Vaultwarden: set <code>SIGNUPS_ALLOWED=false</code> once your account exists.</li>
+      <li>Leave login enabled on the arr apps even though they’re only on the tailnet.</li>
+    </ul>
+  </section>
+</section>
+
+<!-- ======================= ADD-ONS ======================= -->
+<section class="view" data-view="addons" hidden>
+  <h1>What to add next</h1>
+  <p class="lede">You asked for recommendations. These are chosen for two modest machines, so each one has to earn its memory. Adding one puts its label on the laptop I’d pick, and the Plan page shows whether it still fits.</p>
+  <div class="filters" id="addon-filters" role="group" aria-label="Filter recommendations"></div>
+  <div class="addons wide" id="addons"></div>
+
+  <h2>What I’d skip on this hardware</h2>
+  <ul class="bul">
+    <li><strong>Local language models.</strong> With no real GPU they answer slowly and take all the memory. Point Hermes at an API instead.</li>
+    <li><strong>Re-encoding the library</strong> with Tdarr or similar. It runs both laptops flat out for weeks to save disk space you can buy for less than the electricity.</li>
+    <li><strong>Nextcloud.</strong> It’s heavy, and you already cover its main jobs with Samba, Immich and Obsidian sync.</li>
+    <li><strong>Kubernetes for the house services.</strong> Learn it in the lab; keep production as plain Podman units.</li>
+  </ul>
+</section>
+
+<!-- ======================= LAB ======================= -->
+<section class="view" data-view="lab" hidden>
+  <h1>DevOps lab track</h1>
+  <p class="lede">You want to learn containers, VMs and Kubernetes. One rule keeps that enjoyable: the lab is allowed to break and the house services aren’t. Production stays as plain Podman units on the hosts. Experiments live in Git, in VMs, and in a cluster you can delete without a second thought.</p>
+  <p class="yours" id="lab-yours"></p>
+
+  <section class="step" id="lab-code">
+    <h3>Treat everything as code</h3>
+    <p>Push the unit-file repository from <a href="#migrate">phase 6</a> to a private remote. Then bring the <code>.env</code> files in, encrypted with SOPS and an age key, so the repository alone can rebuild a service.</p>
+    <pre data-on="ws">sudo apt install -y age        # SOPS itself comes from its releases page
+mkdir -p ~/.config/sops/age &amp;&amp; age-keygen -o ~/.config/sops/age/keys.txt
+sops encrypt --age "$(age-keygen -y ~/.config/sops/age/keys.txt)" .env &gt; .env.enc</pre>
+    <p><strong>You learn:</strong> Git as the source of truth, and secret handling that survives a public push.</p>
+  </section>
+
+  <section class="step" id="lab-ansible">
+    <h3>Rebuild either laptop from a playbook</h3>
+    <p>Turn the manual steps from phases 2 to 5 into Ansible tasks, one at a time. The goal is a bare Debian install to a ready Podman host, with its units in place, in twenty minutes.</p>
+    <pre data-file="inventory.ini">[homelab]
+{{A_HOST}} ansible_host={{A_IP}}
+{{B_HOST}} ansible_host={{B_IP}}
+
+[homelab:vars]
+ansible_user={{USER}}</pre>
+    <pre data-file="site.yml">- hosts: homelab
+  tasks:
+    - name: Base packages
+      become: true
+      ansible.builtin.apt:
+        name: [curl, git, rsync, smartmontools, lm-sensors, restic, nfs-common, podman, uidmap, passt]
+        update_cache: true
+    - name: Drop-in directory for logind
+      become: true
+      ansible.builtin.file:
+        path: /etc/systemd/logind.conf.d
+        state: directory
+    - name: Ignore the lid switch
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/systemd/logind.conf.d/lid.conf
+        content: |
+          [Login]
+          HandleLidSwitch=ignore
+          HandleLidSwitchExternalPower=ignore
+    - name: Install this laptop's Quadlet units
+      ansible.posix.synchronize:
+        src: "units/{{ inventory_hostname }}/"
+        dest: ".config/containers/systemd/"
+        delete: true
+      notify: Reload user units
+  handlers:
+    - name: Reload user units
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+        scope: user
+      environment:
+        XDG_RUNTIME_DIR: "/run/user/{{ ansible_user_uid }}"</pre>
+    <pre data-on="ws">ansible-playbook -i inventory.ini site.yml --check --diff</pre>
+    <p>The repository gets a <code>units/</code> folder per laptop, so which machine runs what is a commit you can read.</p>
+    <p><strong>You learn:</strong> idempotent configuration, inventories, handlers, dry runs.</p>
+  </section>
+
+  <section class="step" id="lab-gitops">
+    <h3>Ship updates by pull request</h3>
+    <p>Host the repository on Forgejo, or any Git service. Let Renovate open a pull request whenever a pinned image tag has a newer release; it understands Quadlet files, and a regex rule covers anything it misses. On merge, a CI job runs the playbook, which copies the changed unit files and restarts them. Use this for the services you kept out of <code>AutoUpdate</code>.</p>
+    <p><strong>You learn:</strong> CI runners, webhooks, and deploys you can read as a diff and revert.</p>
+  </section>
+
+  <section class="step" id="lab-kube">
+    <h3>Run Kubernetes YAML under Podman first</h3>
+    <p>Podman runs Kubernetes manifests directly, and Quadlet can hand one to systemd. You learn the object model on the machines you already run, before any cluster exists.</p>
+    <pre data-file="~/.config/containers/systemd/whoami/whoami.yaml">apiVersion: v1
+kind: Pod
+metadata:
+  name: whoami
+spec:
+  containers:
+    - name: whoami
+      image: docker.io/traefik/whoami:latest
+      ports:
+        - containerPort: 80</pre>
+    <pre data-file="~/.config/containers/systemd/whoami/whoami.kube">[Kube]
+Yaml=%h/.config/containers/systemd/whoami/whoami.yaml
+PublishPort=127.0.0.1:8081:80
+
+[Install]
+WantedBy=default.target</pre>
+    <pre data-on="lab">systemctl --user daemon-reload &amp;&amp; systemctl --user start whoami.service
+curl -s 127.0.0.1:8081</pre>
+    <p><strong>You learn:</strong> Pods, containers and ports as Kubernetes describes them, with nothing new to install.</p>
+  </section>
+
+  <section class="step" id="lab-vm">
+    <h3>Run virtual machines with Incus</h3>
+    <pre data-on="lab">grep -cE 'vmx|svm' /proc/cpuinfo        # 0 means virtualisation is off in the firmware
+sudo apt install -y incus qemu-system-x86
+sudo adduser {{USER}} incus-admin &amp;&amp; newgrp incus-admin
+incus admin init --minimal
+incus launch images:debian/13 k3s-server --vm -c limits.cpu=2 -c limits.memory=2GiB -d root,size=20GiB
+incus exec k3s-server -- bash</pre>
+    <p>The VM has its own kernel and its own memory ceiling, so nothing inside it can take the host down. Snapshot before each experiment with <code>incus snapshot create k3s-server clean</code> and roll back when it goes wrong.</p>
+    <p><strong>You learn:</strong> KVM, images, snapshots, resource limits.</p>
+  </section>
+
+  <section class="step" id="lab-k3s">
+    <h3>Stand up Kubernetes with k3s</h3>
+    <pre data-cap="Inside the VM">curl -sfL https://get.k3s.io | sh -
+sudo kubectl get nodes
+sudo cat /var/lib/rancher/k3s/server/node-token</pre>
+    <pre data-cap="Inside a second VM on the other laptop">curl -sfL https://get.k3s.io | K3S_URL=https://SERVER_ADDRESS:6443 K3S_TOKEN=NODE_TOKEN sh -</pre>
+    <p>Each VM sits behind its host’s NAT bridge, so the two can’t see each other by default. The simplest fix is to join both VMs to your tailnet and use those addresses; k3s documents a Tailscale integration for this.</p>
+    <p>A sensible order: a Deployment, Service and Ingress for a toy app; ConfigMaps and Secrets; a Helm chart; a persistent volume; then Flux or Argo CD pulling from your repository. Make the RSS reader or the dashboard your first real tenant. Leave Jellyfin and Immich out, because graphics passthrough and large local disks make them awkward on a two-laptop cluster.</p>
+    <p><strong>You learn:</strong> the Kubernetes object model, ingress, Helm, GitOps.</p>
+  </section>
+
+  <section class="step" id="lab-obs">
+    <h3>Build observability the standard way</h3>
+    <p>Run Prometheus, Grafana and Loki with node_exporter and prometheus-podman-exporter on both laptops. Rebuild one of your Beszel alerts as a Prometheus rule, and one dashboard from scratch. It costs about a gigabyte, so stop the stack when you aren’t studying it; Beszel stays as the daily monitor.</p>
+    <p><strong>You learn:</strong> metrics and scraping, PromQL, log aggregation, alert rules.</p>
+  </section>
+
+  <section class="step" id="lab-iac">
+    <h3>Describe the rest as code</h3>
+    <p>Use OpenTofu with the Tailscale provider to manage access rules and DNS, and with the Incus provider to create and destroy the lab VMs. Run the full plan, apply, destroy cycle until it’s boring.</p>
+    <p><strong>You learn:</strong> declarative infrastructure, state, drift.</p>
+  </section>
+
+  <section class="step" id="lab-chaos">
+    <h3>Break it on purpose</h3>
+    <ul>
+      <li>Unplug {{A_HOST}} for ten minutes. Write down everything that stops, then decide which of those should have survived.</li>
+      <li>Restore Immich into a VM from last night’s snapshot and log in.</li>
+      <li>Wipe {{B_HOST}} and rebuild it from the Debian installer to running services, using only the repository, the playbook and the backup. Time it.</li>
+    </ul>
+    <p><strong>You learn:</strong> whether the previous seven steps worked.</p>
+  </section>
+</section>
+
+<!-- ======================= SUMMARY ======================= -->
+<section class="view" data-view="tldr" hidden>
+  <h1>Summary</h1>
+  <p class="lede">The short version, followed by your own plan as it stands.</p>
+
+  <h2 style="margin-top:0">TL;DR</h2>
+  <ul class="bul">
+    <li><strong>Split by appetite.</strong> The newer laptop takes the work that needs a GPU and memory: Jellyfin, Immich and its machine learning. The 10-year-old keeps the small, always-on services.</li>
+    <li><strong>Keep the arr stack, the download client and the media on one disk</strong> behind a single <code>/data</code> mount, so imports are hardlinks.</li>
+    <li><strong>Databases live on local disks,</strong> SSD first. Never on NFS, never on the USB drive.</li>
+    <li><strong>The USB drive is a backup target,</strong> once it passes a long S.M.A.R.T. test. Photos never live only there.</li>
+    <li><strong>Three copies of anything you can’t download again,</strong> one of them encrypted and outside the house. Restore one to prove it.</li>
+    <li><strong>Make them servers:</strong> ignore the lid, cap or remove the batteries, wire both in.</li>
+    <li><strong>Same user IDs, same sub-ID ranges, same paths, pinned image tags</strong> on both, and the Quadlet unit files in Git.</li>
+    <li><strong>Move cold, one service at a time.</strong> Upgrade afterwards.</li>
+    <li><strong>Use names that don’t depend on the machine,</strong> through Tailscale Services or your own domain.</li>
+    <li><strong>Lab in VMs, production in plain rootless Podman units.</strong></li>
+  </ul>
+
+  <h2>Your plan</h2>
+  <div class="cols wide" id="recap"></div>
+  <div class="row" style="margin-top:18px">
+    <button class="btn" type="button" data-act="save-md" id="save-md" hidden>Save plan as Markdown</button>
+    <button class="btn quiet" type="button" data-act="copy-md">Copy plan as Markdown</button>
+  </div>
+  <p class="status" id="md-status" role="status"></p>
+
+  <h2>Checked against</h2>
+  <p>Version-sensitive details were checked in November 2026. These pages are the ones to re-read before you run a step.</p>
+  <ul class="bul srcs">
+    <li><a href="https://docs.immich.app/install/requirements" target="_blank" rel="noopener">Immich requirements</a> and <a href="https://docs.immich.app/guides/remote-machine-learning" target="_blank" rel="noopener">remote machine learning</a></li>
+    <li><a href="https://immich.app/blog/v3-migration" target="_blank" rel="noopener">Immich v3 migration notes</a> and its <a href="https://docs.immich.app/community-guides" target="_blank" rel="noopener">community guides</a>, which list the Podman Quadlet installs</li>
+    <li>Podman’s <a href="https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html" target="_blank" rel="noopener">Quadlet unit reference</a> and <a href="https://docs.podman.io/en/latest/markdown/podman-auto-update.1.html" target="_blank" rel="noopener">auto-update</a></li>
+    <li>Proxmox’s <a href="https://pve.proxmox.com/wiki/High_Availability" target="_blank" rel="noopener">high availability requirements</a></li>
+    <li><a href="https://jellyfin.org/docs/general/post-install/transcoding/hardware-acceleration/intel" target="_blank" rel="noopener">Jellyfin hardware acceleration on Intel</a> and the <a href="https://jellyfin.org/posts/jellyfin-release-12.0" target="_blank" rel="noopener">Jellyfin 12.0 release post</a></li>
+    <li><a href="https://tailscale.com/docs/features/tailscale-services" target="_blank" rel="noopener">Tailscale Services</a></li>
+    <li><a href="https://docs.seerr.dev/" target="_blank" rel="noopener">Seerr documentation</a></li>
+    <li><a href="https://beszel.dev" target="_blank" rel="noopener">Beszel documentation</a></li>
+    <li><a href="https://trash-guides.info" target="_blank" rel="noopener">TRaSH Guides</a> for folder structure and quality profiles</li>
+    <li><a href="https://restic.readthedocs.io" target="_blank" rel="noopener">restic documentation</a></li>
+  </ul>
+</section>
+
+</main>
+</div>
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const h = (tag, attrs, ...kids) => {
+  const e = document.createElement(tag);
+  for (const k in (attrs || {})) {
+    const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const x of kids.flat()) {
+    if (x == null || x === false) continue;
+    e.append(x.nodeType ? x : document.createTextNode(String(x)));
+  }
+  return e;
+};
+
+/* ---------------- reference data ---------------- */
+const CPU = {
+  'intel-old': { label: 'Intel 2nd to 5th gen (HD 3000 to 6000)', short: 'Intel 5th gen or older', rank: 1, api: 'VA-API', c: { h264: 1, hevc8: 0, hevc10: 0, vp9: 0, av1: 0, tone: 0 } },
+  'intel-6':   { label: 'Intel 6th gen (HD 510 to 580)', short: 'Intel 6th gen', rank: 2, api: 'Intel QuickSync', c: { h264: 1, hevc8: 1, hevc10: 0, vp9: 0, av1: 0, tone: 0 } },
+  'intel-7':   { label: 'Intel 7th to 10th gen (UHD 6xx, Iris Plus)', short: 'Intel 7th to 10th gen', rank: 4, api: 'Intel QuickSync', c: { h264: 1, hevc8: 1, hevc10: 1, vp9: 1, av1: 0, tone: 1 } },
+  'intel-11':  { label: 'Intel 11th gen or newer (Iris Xe, UHD 7xx)', short: 'Intel 11th gen or newer', rank: 6, api: 'Intel QuickSync', c: { h264: 1, hevc8: 1, hevc10: 1, vp9: 1, av1: 1, tone: 1 } },
+  'amd-vega':  { label: 'AMD Ryzen 2000 to 5000 (Radeon Vega)', short: 'AMD Ryzen with Vega graphics', rank: 3, api: 'VA-API', c: { h264: 1, hevc8: 1, hevc10: 1, vp9: 1, av1: 0, tone: 2 } },
+  'amd-rdna':  { label: 'AMD Ryzen 6000 or newer (Radeon 600M and up)', short: 'AMD Ryzen 6000 or newer', rank: 5, api: 'VA-API', c: { h264: 1, hevc8: 1, hevc10: 1, vp9: 1, av1: 1, tone: 2 } },
+  'none':      { label: 'No usable graphics, or not sure', short: 'no hardware transcoding', rank: 0, api: 'software', c: { h264: 0, hevc8: 0, hevc10: 0, vp9: 0, av1: 0, tone: 0 } }
+};
+const CODECS = [['h264', 'H.264, most 1080p files'], ['hevc8', 'HEVC 8-bit'], ['hevc10', 'HEVC 10-bit, most 4K and HDR'], ['vp9', 'VP9'], ['av1', 'AV1'], ['tone', 'HDR to SDR tone mapping']];
+
+const SVC = [
+  { id: 'jellyfin', n: 'Jellyfin', ram: 700, w: 3, cat: 'have', pin: 'gpu', d: 'Streams your library. It only works hard while transcoding, so it belongs with the better graphics chip.' },
+  { id: 'arr', n: 'Arr stack and downloads', ram: 1400, w: 2, cat: 'have', pin: 'media', d: 'Sonarr, Radarr, Prowlarr, Bazarr and the download client. They stay together on the laptop that holds the media disk, so imports are hardlinks.' },
+  { id: 'beszel', n: 'Beszel hub', ram: 60, w: 1, cat: 'have', d: 'Your monitoring hub. Agents run on both laptops wherever the hub lives.' },
+  { id: 'rss', n: 'RSS reader', ram: 150, w: 1, cat: 'have', d: 'Your feed aggregator. Light, and happy on either laptop.' },
+  { id: 'actual', n: 'Actual Budget', ram: 150, w: 1, cat: 'have', d: 'Budget server. Small, but its data belongs in the nightly backup.' },
+  { id: 'couch', n: 'CouchDB for Obsidian', ram: 200, w: 1, cat: 'have', d: 'Sync target for Obsidian LiveSync. Small and steady.' },
+  { id: 'hermes', n: 'Hermes', ram: 600, w: 2, cat: 'have', d: 'I’ve assumed this is Hermes Agent talking to a model over an API. If yours is a different Hermes, change the memory figure.' },
+  { id: 'samba', n: 'Samba share', ram: 50, w: 1, cat: 'have', d: 'Your network drive. Keep it on the laptop whose disk it serves.' },
+  { id: 'immich', n: 'Immich and Postgres', ram: 1600, w: 3, cat: 'new', pin: 'photos', d: 'Photo server, database and cache. Quiet when idle, busy during uploads and imports. It must sit on the laptop that stores the photos.' },
+  { id: 'immichml', n: 'Immich machine learning', ram: 2000, w: 3, cat: 'new', pin: 'strong', d: 'Smart search and face grouping. It can run on a different laptop from the Immich server, which is one way to spread the load.' },
+  { id: 'dns1', n: 'AdGuard Home', ram: 150, w: 1, cat: 'start', d: 'Blocks ads and trackers for every device at home and, through Tailscale DNS, on your phone anywhere.' },
+  { id: 'dns2', n: 'AdGuard Home replica', ram: 150, w: 1, cat: 'start', pin: 'otherdns', d: 'A second resolver on the other laptop, so a reboot never takes the house offline.' },
+  { id: 'vault', n: 'Vaultwarden', ram: 60, w: 1, cat: 'start', d: 'A Bitwarden-compatible password manager in about 60 MB. It needs HTTPS, and it belongs in the nightly backup from day one.' },
+  { id: 'ntfy', n: 'ntfy', ram: 40, w: 1, cat: 'start', d: 'Push notifications from scripts and apps: backup results, Beszel alerts, new downloads. One curl line sends a message.' },
+  { id: 'uptime', n: 'Uptime Kuma', ram: 200, w: 1, cat: 'start', d: 'Checks that each app answers, and alerts you when the nightly backup ping fails to arrive.' },
+  { id: 'seerr', n: 'Seerr', ram: 300, w: 1, cat: 'media', pin: 'arr', d: 'A request page for family: they ask, Sonarr and Radarr fetch. Seerr replaced Jellyseerr and Overseerr in 2026.' },
+  { id: 'recyclarr', n: 'Recyclarr', ram: 40, w: 1, cat: 'media', pin: 'arr', d: 'Syncs TRaSH Guides quality profiles into Sonarr and Radarr, so you collect files your players can take without transcoding.' },
+  { id: 'abs', n: 'Audiobookshelf', ram: 200, w: 1, cat: 'media', pin: 'media', d: 'Audiobooks and podcasts, with progress synced across devices.' },
+  { id: 'navidrome', n: 'Navidrome', ram: 100, w: 1, cat: 'media', pin: 'media', d: 'Music streaming for your own collection. Very light.' },
+  { id: 'paperless', n: 'Paperless-ngx', ram: 900, w: 2, cat: 'home', pin: 'strong', d: 'Scan, OCR and search your paperwork. OCR is bursty, so it suits the stronger laptop.' },
+  { id: 'karakeep', n: 'Karakeep', ram: 600, w: 2, cat: 'home', d: 'Bookmarks with full-page archives and search. A natural partner to an RSS habit.' },
+  { id: 'homepage', n: 'Homepage', ram: 150, w: 1, cat: 'home', d: 'One start page with live status from every service on both laptops.' },
+  { id: 'backrest', n: 'Backrest', ram: 100, w: 1, cat: 'ops', pin: 'usb', d: 'A web page and scheduler over restic, if you’d rather not maintain the backup script.' },
+  { id: 'caddy', n: 'Caddy', ram: 60, w: 1, cat: 'ops', d: 'One reverse proxy for clean HTTPS names on your own domain, if you choose that route in phase 5 over Tailscale Services.' },
+  { id: 'pocketid', n: 'Pocket ID', ram: 60, w: 1, cat: 'ops', d: 'Passkey sign-in for the apps that support OIDC, such as Immich, Beszel and Paperless.' },
+  { id: 'forgejo', n: 'Forgejo and runner', ram: 500, w: 2, cat: 'lab', d: 'Private Git hosting with CI. The home for your unit files and playbooks.' },
+  { id: 'obs', n: 'Prometheus, Grafana, Loki', ram: 1000, w: 2, cat: 'lab', pin: 'strong', d: 'The standard observability stack, for learning. It overlaps with Beszel, so run it while you study it.' },
+  { id: 'k3s', n: 'k3s lab VM', ram: 2500, w: 3, cat: 'lab', pin: 'strong', d: 'A virtual machine holding a small Kubernetes cluster. Everything in it is disposable.' }
+];
+const SVCI = Object.fromEntries(SVC.map(s => [s.id, s]));
+const DEFAULT_ON = ['jellyfin', 'arr', 'beszel', 'rss', 'actual', 'couch', 'hermes', 'samba', 'immich', 'immichml', 'dns1', 'dns2', 'vault', 'ntfy', 'uptime'];
+const WEIGHT = { 1: 'light', 2: 'medium', 3: 'heavy' };
+const CATS = [['all', 'All'], ['start', 'Start here'], ['media', 'Media'], ['home', 'Home and documents'], ['ops', 'Operations'], ['lab', 'Lab']];
+
+const PHASES = [
+  { id: 'plan', t: 'Plan the split' },
+  { id: 'prep', t: 'Prep the hardware' },
+  { id: 'os', t: 'Set up the second laptop' },
+  { id: 'storage', t: 'Lay out storage' },
+  { id: 'network', t: 'Names, DNS, remote access' },
+  { id: 'migrate', t: 'Move workloads' },
+  { id: 'immich', t: 'Add Immich' },
+  { id: 'media', t: 'Tune the media stack' },
+  { id: 'backups', t: 'Back everything up' },
+  { id: 'ops', t: 'Monitor and maintain' },
+  { id: 'addons', t: 'What to add next' },
+  { id: 'lab', t: 'DevOps lab track' },
+  { id: 'tldr', t: 'Summary', plain: true }
+];
+
+/* ---------------- state ---------------- */
+const KEY = 'homelab-guide-v1';
+const tzGuess = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Etc/UTC'; } catch (e) { return 'Etc/UTC'; } })();
+function defaults() {
+  const place = {};
+  SVC.forEach(s => { place[s.id] = 'off'; });
+  return {
+    v: 1, t: 0,
+    nodes: {
+      a: { host: 'oldbook', ip: '192.168.1.10', cpu: 'intel-6', threads: 4, ram: 8, diskGb: 1000, diskType: 'hdd' },
+      b: { host: 'newbook', ip: '192.168.1.11', cpu: 'intel-11', threads: 8, ram: 8, diskGb: 512, diskType: 'ssd' }
+    },
+    usb: { gb: 1000, on: 'a' },
+    sizes: { media: 500, photos: 100 },
+    where: { media: 'a', photos: 'b', backup: 'usb', offsite: false },
+    place, ram: {},
+    vals: { user: 'homelab', puid: '1000', pgid: '1000', tz: tzGuess, tailnet: 'your-tailnet.ts.net', subnet: '192.168.1.0/24', data: '/srv/data', appdata: '/srv/appdata' },
+    done: {},
+    ui: { specsA: false, specsB: false, base: 'debian', names: 'ts', cat: 'all' }
+  };
+}
+const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
+function merge(base, over) {
+  for (const k in over) {
+    if (isObj(base[k]) && isObj(over[k])) merge(base[k], over[k]);
+    else base[k] = over[k];
+  }
+  return base;
+}
+let state = defaults();
+let localOk = true, hadLocal = false;
+function normalize() {
+  const num = (v, d) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : d; };
+  for (const n of ['a', 'b']) {
+    const N = state.nodes[n];
+    if (!CPU[N.cpu]) N.cpu = 'none';
+    N.threads = num(N.threads, 4); N.ram = num(N.ram, 8); N.diskGb = num(N.diskGb, 250);
+    if (N.diskType !== 'ssd' && N.diskType !== 'hdd') N.diskType = 'hdd';
+    N.host = String(N.host ?? ''); N.ip = String(N.ip ?? '');
+  }
+  state.usb.gb = num(state.usb.gb, 0);
+  if (state.usb.on !== 'a' && state.usb.on !== 'b') state.usb.on = 'a';
+  state.sizes.media = num(state.sizes.media, 0); state.sizes.photos = num(state.sizes.photos, 0);
+  const D = ['a', 'b', 'usb'];
+  if (!D.includes(state.where.media)) state.where.media = 'a';
+  if (!D.includes(state.where.photos)) state.where.photos = 'b';
+  if (![...D, 'none'].includes(state.where.backup)) state.where.backup = 'usb';
+  state.where.offsite = !!state.where.offsite;
+  SVC.forEach(s => { if (!['a', 'b', 'off'].includes(state.place[s.id])) state.place[s.id] = 'off'; });
+}
+function loadLocal() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) { merge(state, JSON.parse(raw)); hadLocal = true; }
+  } catch (e) { localOk = false; }
+  normalize();
+}
+function persistLocal() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); localOk = true; } catch (e) { localOk = false; }
+}
+function save() {
+  state.t = Date.now();
+  persistLocal();
+  queueCloud();
+  setSync();
+}
+
+/* per-person copy in the artifact's store, so the plan follows the viewer across devices */
+const cloud = { doc: null, ok: false, busy: false, dirty: false, dead: false, timer: 0, tries: 0 };
+function setSync() {
+  const el = $('#sync');
+  if (!el) return;
+  el.textContent = cloud.ok && !cloud.dead ? 'Your plan and progress are saved to your account.'
+    : localOk ? 'Your plan and progress are saved in this browser.'
+    : 'This browser isn’t saving your plan. Keep the tab open, or export it from the Summary.';
+}
+function queueCloud() {
+  if (!cloud.doc || cloud.dead) return;
+  cloud.dirty = true;
+  clearTimeout(cloud.timer);
+  cloud.timer = setTimeout(flushCloud, 1500);
+}
+async function flushCloud() {
+  if (cloud.busy || !cloud.dirty || cloud.dead) return;
+  cloud.busy = true; cloud.dirty = false;
+  try {
+    await cloud.doc.set({ json: JSON.stringify(state), t: state.t });
+    cloud.ok = true; cloud.tries = 0;
+  } catch (e) {
+    const c = e && e.code;
+    if ((c === 'unavailable' || c === 'resource_exhausted') && cloud.tries < 2) { cloud.tries++; cloud.dirty = true; }
+    else { cloud.dead = true; cloud.ok = false; }
+  }
+  cloud.busy = false;
+  setSync();
+  if (cloud.dirty && !cloud.dead) { clearTimeout(cloud.timer); cloud.timer = setTimeout(flushCloud, 5000); }
+}
+async function initCloud() {
+  try {
+    if (!window.claude || typeof window.claude.use !== 'function') return;
+    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    if (!db || !user) return;
+    const uid = await user.id();
+    if (!uid) return;
+    const doc = db.doc('data/users/' + uid + '/plan');
+    const snap = await Promise.race([doc.get(), new Promise((_, rej) => setTimeout(() => rej({ code: 'unavailable' }), 10000))]);
+    cloud.doc = doc; cloud.ok = true;
+    const body = snap.exists ? snap.data() : null;
+    if (body && typeof body.json === 'string') {
+      const remote = JSON.parse(body.json);
+      if (!hadLocal || (remote.t || 0) > (state.t || 0)) {
+        const ui = state.ui;
+        state = merge(defaults(), remote);
+        state.ui = merge(state.ui, { cat: ui.cat });
+        normalize(); persistLocal(); renderAll();
+      } else if ((state.t || 0) > (remote.t || 0)) queueCloud();
+    } else if (state.t) queueCloud();
+  } catch (e) { /* stays local */ }
+  setSync();
+}
+async function initDownloads() {
+  try {
+    if (!window.claude || typeof window.claude.use !== 'function') return;
+    const dl = await window.claude.use('downloads');
+    if (!dl) return;
+    downloads = dl;
+    $('#save-md').hidden = false;
+  } catch (e) { /* no save button */ }
+}
+let downloads = null;
+
+/* ---------------- derived facts ---------------- */
+const other = n => (n === 'a' ? 'b' : 'a');
+const N = n => state.nodes[n];
+const host = n => N(n).host.trim() || (n === 'a' ? 'laptop-a' : 'laptop-b');
+const on = id => state.place[id] || 'off';
+const ramOf = id => { const v = Number(state.ram[id]); return Number.isFinite(v) && v >= 0 && state.ram[id] !== '' && state.ram[id] != null ? v : SVCI[id].ram; };
+const usedMb = n => 800 + SVC.filter(s => on(s.id) === n).reduce((t, s) => t + ramOf(s.id), 0);
+const nodeOfDisk = d => (d === 'usb' ? state.usb.on : d);
+const fmtMb = mb => (mb < 1000 ? Math.round(mb) + ' MB' : (mb / 1024).toFixed(1) + ' GB');
+const gb = x => Math.round(x) + ' GB';
+const diskLabel = d => (d === 'usb' ? 'the USB drive' : d === 'none' ? 'nowhere yet' : host(d) + '’s internal disk');
+function strongNode() {
+  const sc = n => CPU[N(n).cpu].rank * 2 + N(n).ram / 4 + N(n).threads / 4 + (N(n).diskType === 'ssd' ? 1 : 0);
+  return sc('a') > sc('b') ? 'a' : 'b';
+}
+function F() {
+  const w = state.where;
+  const mediaNode = nodeOfDisk(w.media), photoNode = nodeOfDisk(w.photos);
+  const bkNode = w.backup === 'none' ? state.usb.on : nodeOfDisk(w.backup);
+  const pick = (id, fb) => (on(id) === 'off' ? fb : on(id));
+  const im = pick('immich', photoNode), jf = pick('jellyfin', mediaNode);
+  const ml = pick('immichml', im), arr = pick('arr', mediaNode);
+  return {
+    mediaNode, photoNode, bkNode, im, jf, ml, arr, pick,
+    jfRemote: on('jellyfin') !== 'off' && jf !== mediaNode,
+    mlRemote: on('immich') !== 'off' && on('immichml') !== 'off' && ml !== im,
+    mlLocal: on('immichml') !== 'off' && ml === im,
+    mlOff: on('immichml') === 'off',
+    mediaOnUsb: w.media === 'usb',
+    mediaOnSlow: w.media === 'usb' || N(mediaNode).diskType === 'hdd',
+    mediaStays: w.media === 'a',
+    mediaToOther: mediaNode === 'b',
+    mediaToUsbLocal: w.media === 'usb' && state.usb.on === 'a',
+    noBackup: w.backup === 'none',
+    dnsTwo: on('dns1') !== 'off' && on('dns2') !== 'off' && on('dns1') !== on('dns2'),
+    imOnHdd: on('immich') !== 'off' && N(im).diskType === 'hdd',
+    hermesWithPhotos: on('hermes') !== 'off' && on('immich') !== 'off' && on('hermes') === photoNode
+  };
+}
+function tokens() {
+  const f = F(), v = state.vals;
+  const m = {
+    A_HOST: host('a'), B_HOST: host('b'), A_IP: N('a').ip, B_IP: N('b').ip,
+    USER: v.user, PUID: v.puid, PGID: v.pgid, TZ: v.tz, TAILNET: v.tailnet, SUBNET: v.subnet, DATA: v.data, APPDATA: v.appdata,
+    BK_PATH: state.where.backup === 'a' || state.where.backup === 'b' ? '/srv/backup/restic' : '/mnt/usb/restic'
+  };
+  const role = (k, n) => { m[k + '_HOST'] = host(n); m[k + '_IP'] = N(n).ip; };
+  role('MEDIA', f.mediaNode); role('MEDIA_OTHER', other(f.mediaNode));
+  role('JF', f.jf); role('IM', f.im); role('ML', f.ml); role('ARR', f.arr);
+  role('USB', state.usb.on); role('NOUSB', other(state.usb.on));
+  role('BK', f.bkNode); role('NOBK', other(f.bkNode));
+  const d1 = f.pick('dns1', 'a');
+  role('DNS1', d1); role('DNS2', f.pick('dns2', other(d1)));
+  role('NTFY', f.pick('ntfy', 'a')); role('SAMBA', f.pick('samba', 'a')); role('COUCH', f.pick('couch', 'a'));
+  role('BESZEL', f.pick('beszel', 'a')); role('HERMES', f.pick('hermes', 'a')); role('LAB', f.pick('k3s', strongNode()));
+  return m;
+}
+
+/* ---------------- planner logic ---------------- */
+function bestNodeFor(id) {
+  const sv = SVCI[id], f = F(), strong = strongNode(), weak = other(strong);
+  let n;
+  switch (sv.pin) {
+    case 'media': case 'arr': n = f.mediaNode; break;
+    case 'strong': n = strong; break;
+    case 'usb': n = state.usb.on; break;
+    case 'photos': n = f.photoNode; break;
+    case 'gpu': { const ra = CPU[N('a').cpu].rank, rb = CPU[N('b').cpu].rank; n = ra === rb ? f.mediaNode : (ra > rb ? 'a' : 'b'); break; }
+    case 'otherdns': n = other(on('dns1') === 'off' ? strong : on('dns1')); break;
+    default: n = weak;
+  }
+  if (!sv.pin) {
+    const lim = x => N(x).ram * 1024;
+    if (usedMb(n) + ramOf(id) > lim(n) * 0.8 && usedMb(other(n)) + ramOf(id) <= lim(other(n)) * 0.85) n = other(n);
+  }
+  return n;
+}
+function suggest(first) {
+  const s = state, strong = strongNode(), weak = other(strong);
+  const ph = s.sizes.photos * 1.2, me = s.sizes.media, bk = s.sizes.photos * 1.15 + 20;
+  const cap = { a: N('a').diskGb * 0.92, b: N('b').diskGb * 0.92, usb: s.usb.gb * 0.92 };
+  const free = { a: cap.a - 45, b: cap.b - 45, usb: cap.usb };
+  const fits = (d, x) => free[d] - x >= cap[d] * 0.1;
+  const photos = fits(strong, ph) ? strong : fits(weak, ph) ? weak : 'usb';
+  free[photos] -= ph;
+  const media = fits('a', me) ? 'a' : fits('b', me) ? 'b' : 'usb';
+  free[media] -= me;
+  const usbOn = media === 'usb' ? 'a' : photos === 'usb' ? strong : other(photos);
+  let backup = 'none';
+  if (photos !== 'usb' && fits('usb', bk)) backup = 'usb';
+  else { const c = [weak, strong].find(n => n !== photos && fits(n, bk)); if (c) backup = c; }
+  s.where.media = media; s.where.photos = photos; s.where.backup = backup; s.usb.on = usbOn;
+
+  const P = s.place;
+  const core = ['immich', 'immichml', 'arr', 'jellyfin'];
+  const want = id => (first ? DEFAULT_ON.includes(id) : P[id] !== 'off');
+  const active = SVC.filter(x => want(x.id)).map(x => x.id);
+  SVC.forEach(x => { if (!active.includes(x.id)) P[x.id] = 'off'; });
+  active.forEach(id => { P[id] = 'off'; });
+  // place the fixed ones first, then the light ones so the memory test sees the heavy load
+  for (const id of core) if (active.includes(id)) P[id] = bestNodeFor(id);
+  if (active.includes('dns1')) P.dns1 = weak;
+  for (const id of active) if (!core.includes(id) && id !== 'dns1') P[id] = bestNodeFor(id);
+
+  const lim = n => N(n).ram * 1024;
+  const fixedWeak = new Set(['immich', 'jellyfin', 'dns1', 'dns2', 'arr']);
+  let guard = 0;
+  while (usedMb(weak) > lim(weak) * 0.8 && guard++ < 40) {
+    const c = SVC.filter(x => P[x.id] === weak && !fixedWeak.has(x.id)).sort((x, y) => ramOf(y.id) - ramOf(x.id))[0];
+    if (!c || usedMb(strong) + ramOf(c.id) > lim(strong) * 0.85) break;
+    P[c.id] = strong;
+  }
+  guard = 0;
+  while (usedMb(strong) > lim(strong) * 0.85 && guard++ < 40) {
+    const c = SVC.filter(x => P[x.id] === strong && !fixedWeak.has(x.id)).sort((x, y) => ramOf(y.id) - ramOf(x.id))[0];
+    if (!c || usedMb(weak) + ramOf(c.id) > lim(weak) * 0.8) break;
+    P[c.id] = weak;
+  }
+  return { strong, weak };
+}
+
+function checks() {
+  const out = [], f = F(), w = state.where;
+  const add = (sev, msg, fix) => out.push({ sev, msg, fix });
+  const mv = (id, to) => () => { state.place[id] = to; };
+  for (const n of ['a', 'b']) {
+    const used = usedMb(n), lim = N(n).ram * 1024, pct = lim ? used / lim : 9;
+    if (pct > 1) add('bad', `${host(n)} is over its memory: about ${(used / 1024).toFixed(1)} GB of estimated use on ${N(n).ram} GB. Move a yellow label off it or park something.`);
+    else if (pct > 0.85) add('warn', `${host(n)} sits at ${Math.round(pct * 100)}% of its memory. Fine while idle, tight during an Immich import or a transcode.`);
+  }
+  const imOn = on('immich') !== 'off', mlOn = on('immichml') !== 'off', jfOn = on('jellyfin') !== 'off', arrOn = on('arr') !== 'off';
+  if (mlOn && !imOn) add('warn', 'Immich machine learning is placed but Immich itself isn’t running. Park the label or add Immich.', mv('immichml', 'off'));
+  if (imOn) {
+    if (f.photoNode !== f.im) add('bad', `Immich runs on ${host(f.im)} but its library is on ${diskLabel(w.photos)}${w.photos === 'usb' ? `, plugged into ${host(f.photoNode)}` : ''}. Immich needs its photos on a disk in the same laptop.`, mv('immich', f.photoNode));
+    if (w.photos === 'usb') add('warn', 'The only working copy of your photos would sit on the old USB drive. Keep originals on an internal disk and use the USB drive as the second copy.');
+    if (f.mlLocal && N(f.im).ram < 6) add('warn', `Immich asks for 6 GB with machine learning on the same machine; ${host(f.im)} has ${N(f.im).ram} GB. Move machine learning to ${host(other(f.im))} or park it.`, mv('immichml', other(f.im)));
+    if (N(f.im).diskType === 'hdd') add('warn', `Immich’s database would live on a spinning disk in ${host(f.im)}. It works, but the timeline feels slow. A small SATA SSD is the cheapest fix.`);
+    if (f.mlRemote) add('info', `Machine learning runs on ${host(f.ml)}, away from the Immich server on ${host(f.im)}. Phase 7 shows the two settings that connect them.`);
+    if (!mlOn) add('info', 'Immich without machine learning: no smart search or face grouping, and about 2 GB saved.');
+  }
+  if (arrOn && f.arr !== f.mediaNode) add('bad', `The arr stack is on ${host(f.arr)} but the media sits on ${diskLabel(w.media)}${w.media === 'usb' ? `, plugged into ${host(f.mediaNode)}` : ''}. Imports turn into slow network copies and seeding files get stored twice.`, mv('arr', f.mediaNode));
+  if (jfOn) {
+    const cj = CPU[N(f.jf).cpu], co = CPU[N(other(f.jf)).cpu];
+    if (cj.rank < co.rank) {
+      const miss = CODECS.filter(([k]) => !cj.c[k] && co.c[k]).map(([, l]) => l.split(',')[0]);
+      add('warn', `Jellyfin is on the weaker graphics chip. ${host(other(f.jf))} can handle ${miss.join(', ') || 'more formats'} in hardware and ${host(f.jf)} can’t.`, mv('jellyfin', other(f.jf)));
+    } else if (!cj.c.hevc10) add('info', `${host(f.jf)} has no hardware decoding for 10-bit HEVC, so 4K HDR files transcode on the CPU and stutter. Prefer 1080p releases or players that take the file as it is.`);
+    if (f.jfRemote) add('info', `Jellyfin on ${host(f.jf)} reads the library from ${host(f.mediaNode)} over the network, read-only. Use wired Ethernet on both.`);
+  }
+  if (w.media === 'usb') add('info', 'Media on the USB drive is acceptable because it’s re-downloadable. Expect a pause while the disk spins up.');
+  if (w.backup === 'none') add('bad', 'There is no backup target. Photos, budgets and passwords would exist in exactly one place.');
+  else if (w.backup === w.photos) add('bad', 'Backups are on the same disk as the photos. That’s a second folder, not a second copy.');
+  if (!w.offsite) add('warn', 'Nothing is kept outside the house. A power surge, a theft or a fire takes both laptops and the drive together.');
+  if (w.backup === 'usb') add('info', 'The USB drive is old. Watch its S.M.A.R.T. data in Beszel and treat it as one copy among several.');
+  const dm = diskModel();
+  for (const d of Object.values(dm)) {
+    if (d.pct > 1) add('bad', `${d.title} is over capacity by about ${gb(d.used - d.cap)}.`);
+    else if (d.pct > 0.9) add('warn', `${d.title} would be ${Math.round(d.pct * 100)}% full. Leave a tenth free.`);
+  }
+  const d1 = on('dns1'), d2 = on('dns2');
+  if (d1 !== 'off' && d2 !== 'off' && d1 === d2) add('warn', `Both AdGuard instances are on ${host(d1)}. One reboot takes both down.`, mv('dns2', other(d1)));
+  else if ((d1 !== 'off') !== (d2 !== 'off')) add('info', 'One DNS resolver means name resolution stops for the whole house whenever that laptop reboots. Place the second AdGuard label on the other laptop.');
+  if (on('vault') !== 'off') add('info', 'Vaultwarden needs an HTTPS name before its browser extension will connect. Phase 5 covers that.');
+  if (on('k3s') !== 'off' && N(on('k3s')).ram < 12) add('info', `The k3s VM reserves its memory while it runs. On ${N(on('k3s')).ram} GB, stop it when you aren’t using it.`);
+  for (const n of ['a', 'b']) if (!SVC.some(s => on(s.id) === n)) add('info', `${host(n)} has nothing to do. Give it the small always-on services so the other laptop has headroom.`);
+  if (!out.some(c => c.sev === 'bad' || c.sev === 'warn')) add('ok', 'No conflicts. This split holds for the specs you entered.');
+  const order = { bad: 0, warn: 1, ok: 2, info: 3 };
+  return out.sort((x, y) => order[x.sev] - order[y.sev]);
+}
+function diskModel() {
+  const s = state, w = s.where;
+  const mk = (title, size, kind) => ({ title, size, kind, cap: size * 0.92, parts: { sys: 0, media: 0, photos: 0, backup: 0 } });
+  const D = {
+    a: mk(`${host('a')}’s internal disk`, N('a').diskGb, N('a').diskType === 'ssd' ? 'SSD' : 'spinning disk'),
+    b: mk(`${host('b')}’s internal disk`, N('b').diskGb, N('b').diskType === 'ssd' ? 'SSD' : 'spinning disk'),
+    usb: mk('USB drive', s.usb.gb, `on ${host(s.usb.on)}`)
+  };
+  D.a.parts.sys = 45; D.b.parts.sys = 45;
+  D[w.media].parts.media += s.sizes.media;
+  D[w.photos].parts.photos += s.sizes.photos * 1.2;
+  if (w.backup !== 'none') D[w.backup].parts.backup += s.sizes.photos * 1.15 + 20;
+  for (const d of Object.values(D)) {
+    d.used = Object.values(d.parts).reduce((t, x) => t + x, 0);
+    d.pct = d.cap > 0 ? d.used / d.cap : (d.used > 0 ? 9 : 0);
+  }
+  return D;
+}
+
+/* ---------------- rendering ---------------- */
+let view = 'plan', picked = null, lastMoved = null, stepsByView = {};
+const hash = s => { let x = 7; for (const ch of s) x = (x * 31 + ch.charCodeAt(0)) % 9973; return x; };
+
+function buildSpecs(n) {
+  const box = $('#specs-' + n), p = 'nodes.' + n + '.';
+  const f = (label, input, full) => h('label', { class: 'field' + (full ? ' full' : '') }, h('span', { text: label }), input);
+  const sel = (bind, opts) => h('select', { 'data-bind': bind }, opts.map(([v, t]) => h('option', { value: v, text: t })));
+  box.append(
+    f('Host name', h('input', { type: 'text', 'data-bind': p + 'host', autocomplete: 'off', spellcheck: 'false', autocapitalize: 'off' })),
+    f('Home network address', h('input', { type: 'text', 'data-bind': p + 'ip', autocomplete: 'off', spellcheck: 'false', inputmode: 'decimal' })),
+    f('Processor and graphics', sel(p + 'cpu', Object.entries(CPU).map(([k, c]) => [k, c.label])), true),
+    f('CPU threads', h('input', { type: 'number', min: '1', max: '64', step: '1', 'data-bind': p + 'threads' })),
+    f('Memory (GB)', h('input', { type: 'number', min: '1', max: '128', step: '1', 'data-bind': p + 'ram' })),
+    f('Internal disk (GB)', h('input', { type: 'number', min: '0', step: '10', 'data-bind': p + 'diskGb' })),
+    f('Disk type', sel(p + 'diskType', [['ssd', 'SSD'], ['hdd', 'Spinning disk']]))
+  );
+}
+function tapeEl(s) {
+  const b = h('button', {
+    type: 'button', class: 'tape w' + s.w + (lastMoved === s.id ? ' stuck' : ''), draggable: 'true',
+    'aria-pressed': String(picked === s.id), 'data-svc': s.id,
+    'aria-label': `${s.n}, ${WEIGHT[s.w]}, about ${fmtMb(ramOf(s.id))}`
+  }, s.n, h('small', { text: fmtMb(ramOf(s.id)) }));
+  b.style.setProperty('--r', ((hash(s.id) % 25) - 12) / 10 + 'deg');
+  return b;
+}
+function renderBoard() {
+  for (const n of ['a', 'b']) {
+    const nd = N(n);
+    $('#name-' + n).textContent = host(n);
+    $('#sum-' + n).textContent = `${CPU[nd.cpu].short}, ${nd.threads} threads, ${nd.ram} GB memory, ${nd.diskGb} GB ${nd.diskType === 'ssd' ? 'SSD' : 'spinning disk'}`;
+    const open = !!state.ui['specs' + n.toUpperCase()];
+    $('#specs-' + n).hidden = !open;
+    const btn = $(`[data-act="specs"][data-node="${n}"]`);
+    btn.textContent = open ? 'Hide specs' : 'Edit specs';
+    btn.setAttribute('aria-expanded', String(open));
+    const used = usedMb(n), lim = nd.ram * 1024, pct = lim ? used / lim : 9;
+    const g = $('#gauge-' + n);
+    g.className = 'gauge ' + (pct > 1 ? 'bad' : pct > 0.85 ? 'warn' : 'ok');
+    const fill = h('span');
+    fill.style.width = Math.min(100, Math.round(pct * 100)) + '%';
+    g.replaceChildren(h('div', { class: 'gauge-bar' }, fill),
+      h('p', { text: `Memory: about ${(used / 1024).toFixed(1)} of ${nd.ram} GB in use, ${Math.round(pct * 100)}%` }));
+  }
+  const sorted = SVC.slice().sort((x, y) => y.w - x.w || x.n.localeCompare(y.n));
+  for (const z of ['a', 'b', 'off']) $('#tapes-' + z).replaceChildren(...sorted.filter(s => on(s.id) === z).map(tapeEl));
+  lastMoved = null;
+  const dr = $('#drive'), w = state.where;
+  dr.className = 'drive on-' + state.usb.on;
+  const roles = [];
+  if (w.media === 'usb') roles.push('media');
+  if (w.photos === 'usb') roles.push('photos');
+  if (w.backup === 'usb') roles.push('backups');
+  $('#drive-sum').textContent = `${state.usb.gb} GB. ${roles.length ? 'Holds ' + roles.join(' and ') + '.' : 'Nothing assigned to it yet.'}`;
+  $('#usb-seg').replaceChildren(...['a', 'b'].map(n => h('button', { type: 'button', 'data-act': 'usb', 'data-node': n, 'aria-pressed': String(state.usb.on === n), text: host(n) })));
+}
+function renderPicked() {
+  const box = $('#picked');
+  if (!picked) { box.hidden = true; $('#pick-hint').hidden = false; return; }
+  const s = SVCI[picked];
+  box.hidden = false; $('#pick-hint').hidden = true;
+  box.replaceChildren(
+    h('div', null, h('h3', { text: s.n }), h('p', { text: s.d })),
+    h('div', { class: 'picked-ctl' },
+      h('div', { class: 'seg', role: 'group', 'aria-label': 'Where ' + s.n + ' runs' },
+        ['a', 'b', 'off'].map(z => h('button', { type: 'button', 'data-act': 'move', 'data-svc': s.id, 'data-to': z, 'aria-pressed': String(on(s.id) === z), text: z === 'off' ? 'Not running' : host(z) }))),
+      h('label', { class: 'field' }, h('span', { text: 'Typical memory (MB)' }),
+        h('input', { type: 'number', min: '0', step: '10', value: String(ramOf(s.id)), 'data-ram': s.id }))
+    ));
+}
+const SEV = { bad: 'Conflict', warn: 'Tight', info: 'Note', ok: 'Good' };
+let currentChecks = [];
+function renderChecks() {
+  currentChecks = checks();
+  $('#checks').replaceChildren(...currentChecks.map((c, i) => h('li', null,
+    h('span', { class: 'sev ' + c.sev, text: SEV[c.sev] }),
+    h('div', { text: c.msg }),
+    c.fix ? h('button', { type: 'button', class: 'btn quiet small', 'data-act': 'fix', 'data-i': String(i), text: 'Fix this' }) : null)));
+}
+function renderDisks() {
+  const dm = diskModel();
+  $('#disks').replaceChildren(...Object.values(dm).map(d => {
+    const scale = Math.max(d.cap, d.used, 1);
+    const bar = h('div', { class: 'bar' + (d.pct > 1 ? ' over' : ''), role: 'img', 'aria-label': `${d.title}: about ${gb(d.used)} of ${gb(d.cap)} used` });
+    for (const k of ['sys', 'media', 'photos', 'backup']) {
+      if (!d.parts[k]) continue;
+      const seg = h('i', { class: k });
+      seg.style.width = (d.parts[k] / scale * 100).toFixed(2) + '%';
+      bar.append(seg);
+    }
+    const free = d.cap - d.used;
+    return h('div', { class: 'disk' },
+      h('div', { class: 'disk-top' }, h('b', { text: `${d.title}, ${d.size} GB ${d.kind}` }),
+        h('span', { text: free >= 0 ? `about ${gb(d.used)} assigned, ${gb(free)} free` : `about ${gb(d.used)} assigned, ${gb(-free)} too much` })),
+      bar);
+  }));
+  for (const sel of $$('select[data-opts]')) {
+    const opts = [['a', `${host('a')}, internal disk`], ['b', `${host('b')}, internal disk`], ['usb', 'USB drive']];
+    if (sel.dataset.opts === 'disks-none') opts.push(['none', 'Nowhere yet']);
+    if (sel.options.length !== opts.length) sel.replaceChildren(...opts.map(([v, t]) => h('option', { value: v, text: t })));
+    else opts.forEach(([, t], i) => { if (sel.options[i].textContent !== t) sel.options[i].textContent = t; });
+  }
+}
+const getP = p => p.split('.').reduce((o, k) => (o == null ? o : o[k]), state);
+const setP = (p, v) => { const ks = p.split('.'), last = ks.pop(); ks.reduce((o, k) => o[k], state)[last] = v; };
+function syncInputs() {
+  for (const el of $$('[data-bind]')) {
+    if (el === document.activeElement && el.tagName !== 'SELECT' && el.type !== 'checkbox') continue;
+    const v = getP(el.dataset.bind);
+    if (el.type === 'checkbox') el.checked = !!v;
+    else if (String(el.value) !== String(v ?? '')) el.value = v ?? '';
+  }
+}
+
+/* tokens in prose and code: {{NAME}} becomes a span that tracks the plan */
+function buildTokens() {
+  const re = /\{\{([A-Z0-9_]+)\}\}/g;
+  const walker = document.createTreeWalker($('#main'), NodeFilter.SHOW_TEXT);
+  const hits = [];
+  while (walker.nextNode()) { if (walker.currentNode.nodeValue.includes('{{')) hits.push(walker.currentNode); }
+  const known = tokens();
+  for (const node of hits) {
+    const txt = node.nodeValue; let last = 0, m; const frag = document.createDocumentFragment(); let any = false;
+    re.lastIndex = 0;
+    while ((m = re.exec(txt))) {
+      if (!(m[1] in known)) continue;
+      any = true;
+      frag.append(txt.slice(last, m.index), h('span', { class: 'v', 'data-k': m[1] }));
+      last = m.index + m[0].length;
+    }
+    if (!any) continue;
+    frag.append(txt.slice(last));
+    node.replaceWith(frag);
+  }
+}
+function fillTokens() {
+  const t = tokens();
+  for (const el of $$('[data-k]')) { const v = t[el.dataset.k] || '…'; if (el.textContent !== v) el.textContent = v; }
+  const cap = {
+    a: `On ${t.A_HOST}`, b: `On ${t.B_HOST}`, both: 'On both laptops', ws: 'On your own computer',
+    usb: `On ${t.USB_HOST}, where the USB drive is plugged in`, media: `On ${t.MEDIA_HOST}, which holds the media`,
+    mediaother: `On ${t.MEDIA_OTHER_HOST}`, jf: `On ${t.JF_HOST}, which runs Jellyfin`, im: `On ${t.IM_HOST}, which runs Immich`,
+    ml: `On ${t.ML_HOST}, which runs machine learning`, bk: `On ${t.BK_HOST}, which holds the backups`, nobk: `On ${t.NOBK_HOST}`,
+    lab: `On ${t.LAB_HOST}`
+  };
+  for (const el of $$('.code-cap b')) {
+    const pre = el.closest('.codeblock').querySelector('pre'), d = pre.dataset;
+    let txt = d.cap || '';
+    if (d.file) txt = 'File: ' + d.file + (d.on && cap[d.on] ? ` (${cap[d.on].replace(/^On /, 'on ')})` : '');
+    else if (d.on) txt = cap[d.on] || '';
+    if (el.textContent !== txt) el.textContent = txt;
+  }
+}
+function buildCode() {
+  for (const pre of $$('#main pre')) {
+    const wrap = h('div', { class: 'codeblock' });
+    const btn = h('button', { type: 'button', class: 'copy', 'data-act': 'copy', text: 'Copy' });
+    pre.replaceWith(wrap);
+    wrap.append(h('div', { class: 'code-cap' }, h('b'), btn), pre);
+    pre.setAttribute('tabindex', '0');
+  }
+}
+function applyIfs() {
+  const f = F();
+  for (const el of $$('[data-if]')) {
+    const k = el.dataset.if, neg = k[0] === '!';
+    const val = !!f[neg ? k.slice(1) : k];
+    el.hidden = neg ? val : !val;
+  }
+}
+function buildSteps() {
+  PHASES.forEach((p, i) => {
+    const v = $(`.view[data-view="${p.id}"]`);
+    v.style.setProperty('--phase', `"${i + 1}"`);
+    const steps = $$('.step', v);
+    stepsByView[p.id] = steps.map(s => s.id);
+    for (const st of steps) {
+      const h3 = $('h3', st), body = h('div', { class: 'step-body', id: 'body-' + st.id });
+      while (h3.nextSibling) body.append(h3.nextSibling);
+      const cb = h('input', { type: 'checkbox', 'data-step': st.id, 'aria-label': 'Done: ' + h3.textContent });
+      const tg = h('button', { type: 'button', class: 'step-toggle', 'data-act': 'toggle-step', 'data-step': st.id, 'aria-controls': 'body-' + st.id });
+      st.replaceChildren(h('div', { class: 'step-head' }, cb, h3, tg), body);
+    }
+    const idx = PHASES.indexOf(p), prev = PHASES[idx - 1], next = PHASES[idx + 1];
+    v.append(h('nav', { class: 'pager wide', 'aria-label': 'Previous and next section' },
+      prev ? h('a', { href: '#' + prev.id }, h('small', { text: 'Previous' }), prev.t) : null,
+      next ? h('a', { href: '#' + next.id, class: 'next' }, h('small', { text: 'Next' }), next.t) : null));
+  });
+}
+const openSteps = {};
+function renderSteps() {
+  for (const st of $$('.step')) {
+    const done = !!state.done[st.id];
+    const open = st.id in openSteps ? openSteps[st.id] : !done;
+    st.classList.toggle('done', done);
+    $('input[data-step]', st).checked = done;
+    $('.step-body', st).hidden = !open;
+    const tg = $('.step-toggle', st);
+    tg.textContent = open ? 'Hide' : 'Show';
+    tg.setAttribute('aria-expanded', String(open));
+  }
+}
+function renderNav() {
+  let total = 0, doneAll = 0;
+  $('#nav').replaceChildren(...PHASES.map((p, i) => {
+    const ids = stepsByView[p.id] || [], d = ids.filter(id => state.done[id]).length;
+    total += ids.length; doneAll += d;
+    return h('li', null, h('a', { href: '#' + p.id, 'aria-current': view === p.id ? 'page' : null },
+      h('span', { class: 'n', text: p.plain ? '' : String(i + 1) }),
+      h('span', { text: p.t }),
+      ids.length ? h('span', { class: 'c' + (d === ids.length ? ' all' : ''), text: `${d}/${ids.length}`, 'aria-label': `${d} of ${ids.length} steps done` }) : null));
+  }));
+  $('#prog-text').textContent = `${doneAll} of ${total} steps done`;
+  $('#prog-bar').style.width = (total ? doneAll / total * 100 : 0) + '%';
+  return { total, doneAll };
+}
+
+function listOf(items, empty) {
+  if (!items.length) return h('p', { text: empty, class: 'hintline' });
+  return h('ul', { class: 'bul' }, items.map(t => h('li', { text: t })));
+}
+function renderDynamic() {
+  const f = F(), w = state.where, t = tokens();
+  // storage
+  $('#storage-yours').replaceChildren('In your plan: media on ', h('b', { text: diskLabel(w.media) }), ', photos on ', h('b', { text: diskLabel(w.photos) }),
+    ', backups ', h('b', { text: w.backup === 'none' ? 'nowhere yet' : 'on ' + diskLabel(w.backup) }), '. The USB drive is plugged into ', h('b', { text: host(state.usb.on) }), '.');
+  // immich
+  const im = $('#immich-yours');
+  if (on('immich') === 'off') im.replaceChildren('Immich is parked in your plan. Place its label on the ', h('a', { href: '#plan', text: 'Plan page' }), ' and this phase fills in.');
+  else im.replaceChildren('In your plan: server and database on ', h('b', { text: host(f.im) }), '; machine learning ',
+    on('immichml') === 'off' ? 'parked' : h('span', null, 'on ', h('b', { text: host(f.ml) })), '; library at ', h('b', { text: '/srv/photos' }), ' on ', h('b', { text: diskLabel(w.photos) }), '.');
+  // lab
+  const lab = $('#lab-yours');
+  if (on('k3s') === 'off') lab.replaceChildren('The lab VM isn’t in your plan yet. Add the “k3s lab VM” label on the ', h('a', { href: '#plan', text: 'Plan page' }), ' to see whether either laptop has the memory for it.');
+  else lab.replaceChildren('In your plan the lab VM runs on ', h('b', { text: host(on('k3s')) }), ', which then sits at about ', h('b', { text: Math.round(usedMb(on('k3s')) / (N(on('k3s')).ram * 1024) * 100) + '%' }), ' of its memory.');
+  // migration lists
+  const have = SVC.filter(s => s.cat === 'have'), fresh = SVC.filter(s => s.cat !== 'have' && on(s.id) !== 'off');
+  $('#mig-plan').replaceChildren(
+    h('div', null, h('h3', { text: `Moving to ${host('b')}` }), listOf(have.filter(s => on(s.id) === 'b').map(s => s.n), 'Nothing moves in this plan.')),
+    h('div', null, h('h3', { text: `Staying on ${host('a')}` }), listOf(have.filter(s => on(s.id) === 'a').map(s => s.n), 'Nothing stays behind.')),
+    h('div', null, h('h3', { text: 'New installs' }), listOf(fresh.map(s => `${s.n}, on ${host(on(s.id))}`), 'None placed yet.')));
+  // codec table
+  const jfOn = on('jellyfin') !== 'off';
+  const head = h('tr', null, h('th', { text: 'Source format' }), ...['a', 'b'].map(n => h('th', { class: jfOn && f.jf === n ? 'sel' : null, text: host(n) + (jfOn && f.jf === n ? ', runs Jellyfin' : '') })));
+  const sub = h('tr', null, h('td', { text: 'Graphics' }), ...['a', 'b'].map(n => h('td', { class: jfOn && f.jf === n ? 'sel' : null, text: CPU[N(n).cpu].short })));
+  const rows = CODECS.map(([k, label]) => h('tr', null, h('td', { text: label }), ...['a', 'b'].map(n => {
+    const v = CPU[N(n).cpu].c[k];
+    return h('td', { class: (v === 1 ? 'is-hw' : 'is-cpu') + (jfOn && f.jf === n ? ' sel' : ''), text: v === 1 ? 'Hardware' : v === 2 ? 'Varies, test it' : 'CPU only' });
+  })));
+  $('#codec').replaceChildren(h('table', null, head, sub, ...rows));
+  const jc = N(f.jf).cpu, cj = CPU[jc];
+  const notes = {
+    'intel-old': 'This generation only accelerates H.264, through VA-API. Anything in HEVC falls to the CPU.',
+    'intel-6': '6th gen has no 10-bit HEVC in hardware and no tone mapping. Keep 4K HDR files out of the library, or make sure the player takes them directly.',
+    'intel-7': 'A capable chip for 1080p and 4K HEVC. Jellyfin’s documentation warns that QuickSync on 10th gen and older is being retired on Linux; VA-API is the fallback when that day comes.',
+    'intel-11': 'The best case among laptop chips of this age: every common format decodes in hardware, including AV1.',
+    'amd-vega': 'AMD works through VA-API. Jellyfin’s documentation rates Intel as the smoother path, so test tone mapping on a real HDR file before relying on it.',
+    'amd-rdna': 'AMD works through VA-API, including AV1 decoding. Test tone mapping on a real HDR file before relying on it.',
+    'none': 'With no hardware acceleration, one 1080p H.264 transcode at a time is realistic. Aim for players that take every file directly.'
+  };
+  $('#codec-note').textContent = `${host(f.jf)}: ${notes[jc]} Decoding is what limits these chips; all of them encode the H.264 that Jellyfin sends to players.`;
+  $('#jf-howto').textContent = jc === 'none'
+    ? `Leave hardware acceleration off on ${host(f.jf)}, and drop the AddDevice and GroupAdd lines above.`
+    : `In Jellyfin’s Dashboard, under Playback then Transcoding, choose ${cj.api}. Enable hardware decoding only for the formats marked Hardware for ${host(f.jf)} in the table above${cj.c.tone === 1 ? ', and switch on tone mapping' : ''}. Then play something that needs a transcode and check that the chip is doing the work:`;
+  // backup map
+  const copies = disk => {
+    const second = w.backup !== 'none' && w.backup !== disk;
+    const n = 1 + (second ? 1 : 0) + (w.offsite ? 1 : 0);
+    const sev = n >= 3 ? 'ok' : n === 2 ? 'warn' : 'bad';
+    const txt = n >= 3 ? '3 copies, 1 outside' : n === 2 ? (w.offsite ? '2 copies, 1 outside' : '2 copies, none outside') : '1 copy';
+    return { second: second ? diskLabel(w.backup) : (w.backup === disk ? 'Same disk, so it doesn’t count' : 'None'), cell: h('span', { class: 'sev ' + sev, text: txt }) };
+  };
+  const row = (what, lives, disk) => { const c = copies(disk); return h('tr', null, h('td', { text: what }), h('td', { text: lives }), h('td', { text: c.second }), h('td', { text: w.offsite ? 'Yes' : 'No' }), h('td', null, c.cell)); };
+  $('#bkmap').replaceChildren(h('table', null,
+    h('tr', null, ...['Data', 'Lives on', 'Second copy', 'Outside the house', 'Result'].map(x => h('th', { text: x }))),
+    row('Photos and videos in Immich', diskLabel(w.photos), w.photos),
+    row(`App data on ${host('a')}: configs, budgets, notes sync`, diskLabel('a'), 'a'),
+    row(`App data on ${host('b')}`, diskLabel('b'), 'b'),
+    h('tr', null, h('td', { text: 'Media library' }), h('td', { text: diskLabel(w.media) }), h('td', { colspan: '3', text: 'Not backed up, on purpose. It can be downloaded again, and the arr databases inside the app data are the shopping list.' }))));
+  // add-ons
+  $('#addon-filters').replaceChildren(...CATS.map(([k, label]) => h('button', { type: 'button', 'data-act': 'cat', 'data-cat': k, 'aria-pressed': String(state.ui.cat === k), text: label })));
+  const list = SVC.filter(s => !['have', 'new'].includes(s.cat) && (state.ui.cat === 'all' || s.cat === state.ui.cat));
+  $('#addons').replaceChildren(...list.map(s => {
+    const placed = on(s.id) !== 'off', where = placed ? on(s.id) : bestNodeFor(s.id);
+    return h('div', { class: 'addon' },
+      h('div', null,
+        h('h3', null, s.n, h('span', { class: 'tape w' + s.w, text: WEIGHT[s.w] })),
+        h('p', { text: s.d }),
+        h('p', { class: 'meta', text: placed ? `In your plan, on ${host(where)}. About ${fmtMb(ramOf(s.id))} of memory.` : `About ${fmtMb(ramOf(s.id))} of memory. I’d put it on ${host(where)}.` })),
+      h('button', { type: 'button', class: 'btn small' + (placed ? ' quiet' : ''), 'data-act': 'addon', 'data-svc': s.id, text: placed ? 'Remove from plan' : 'Add to plan' }));
+  }));
+  // recap
+  const col = n => h('div', null, h('h3', { text: host(n) }),
+    h('p', { class: 'meta', text: `${CPU[N(n).cpu].short}, ${N(n).ram} GB. About ${Math.round(usedMb(n) / (N(n).ram * 1024 || 1) * 100)}% of memory in use.` }),
+    listOf(SVC.filter(s => on(s.id) === n).sort((x, y) => y.w - x.w).map(s => s.n), 'Nothing placed.'));
+  const bad = currentChecks.filter(c => c.sev === 'bad').length, warn = currentChecks.filter(c => c.sev === 'warn').length;
+  const prog = renderNav();
+  $('#recap').replaceChildren(col('a'), col('b'),
+    h('div', null, h('h3', { text: 'Data' }), listOf([
+      `Media on ${diskLabel(w.media)}`, `Photos on ${diskLabel(w.photos)}`, w.backup === 'none' ? 'No backups yet' : `Backups on ${diskLabel(w.backup)}`,
+      w.offsite ? 'A copy outside the house' : 'No copy outside the house yet', `USB drive plugged into ${host(state.usb.on)}`], '')),
+    h('div', null, h('h3', { text: 'Status' }), listOf([
+      bad ? `${bad} conflict${bad > 1 ? 's' : ''} to fix on the Plan page` : 'No conflicts',
+      warn ? `${warn} thing${warn > 1 ? 's' : ''} running tight` : 'Nothing running tight',
+      `${prog.doneAll} of ${prog.total} steps done`], '')));
+}
+function renderTabs() {
+  for (const box of $$('.tabs')) {
+    const key = box.dataset.tabs, tabs = $$('[role="tab"]', box);
+    const cur = tabs.some(t => t.dataset.tab === state.ui[key]) ? state.ui[key] : tabs[0].dataset.tab;
+    tabs.forEach(t => { const sel = t.dataset.tab === cur; t.setAttribute('aria-selected', String(sel)); t.tabIndex = sel ? 0 : -1; });
+    $$('[role="tabpanel"]', box).forEach(p => { p.hidden = p.dataset.panel !== cur; });
+  }
+}
+function renderAll() {
+  renderBoard(); renderPicked(); renderChecks(); renderDisks(); syncInputs();
+  fillTokens(); applyIfs(); renderDynamic(); renderTabs(); renderSteps(); renderNav();
+}
+function changed(msg) {
+  renderAll(); save();
+  if (msg != null) $('#plan-status').textContent = msg;
+}
+
+/* ---------------- actions ---------------- */
+function move(id, to, focusSel) {
+  if (!SVCI[id] || on(id) === to) return;
+  state.place[id] = to; picked = id; lastMoved = id;
+  changed(to === 'off' ? `${SVCI[id].n} is parked.` : `${SVCI[id].n} now runs on ${host(to)}.`);
+  const el = focusSel ? $(focusSel) : null;
+  if (el) el.focus();
+}
+function planMarkdown() {
+  const w = state.where, L = [];
+  L.push('# Homelab plan', '');
+  for (const n of ['a', 'b']) {
+    const nd = N(n);
+    L.push(`## ${host(n)} (${nd.ip})`, `${CPU[nd.cpu].short}, ${nd.threads} threads, ${nd.ram} GB memory, ${nd.diskGb} GB ${nd.diskType === 'ssd' ? 'SSD' : 'spinning disk'}. Estimated memory in use: ${(usedMb(n) / 1024).toFixed(1)} GB.`, '');
+    SVC.filter(s => on(s.id) === n).forEach(s => L.push(`- ${s.n} (about ${fmtMb(ramOf(s.id))})`));
+    L.push('');
+  }
+  L.push('## Data', `- Media: ${diskLabel(w.media)}`, `- Photos: ${diskLabel(w.photos)}`, `- Backups: ${diskLabel(w.backup)}`,
+    `- Copy outside the house: ${w.offsite ? 'yes' : 'not yet'}`, `- USB drive (${state.usb.gb} GB) plugged into ${host(state.usb.on)}`, '');
+  L.push('## Checks');
+  checks().forEach(c => L.push(`- ${SEV[c.sev]}: ${c.msg}`));
+  L.push('', '## Progress');
+  PHASES.forEach((p, i) => {
+    const ids = stepsByView[p.id] || [];
+    if (ids.length) L.push(`- ${i + 1}. ${p.t}: ${ids.filter(id => state.done[id]).length} of ${ids.length} steps`);
+  });
+  return L.join('\n') + '\n';
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) { /* fall through */ }
+  try {
+    const ta = h('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.append(ta); ta.select();
+    const ok = document.execCommand('copy'); ta.remove(); return ok;
+  } catch (e) { return false; }
+}
+let resetArmed = 0;
+document.addEventListener('click', async e => {
+  const tape = e.target.closest('.tape[data-svc]');
+  if (tape && tape.closest('#mat')) {
+    picked = picked === tape.dataset.svc ? null : tape.dataset.svc;
+    renderBoard(); renderPicked();
+    if (picked && e.detail === 0) { const b = $('#picked [aria-pressed="true"]'); if (b) b.focus(); }
+    else { const again = $(`#mat .tape[data-svc="${tape.dataset.svc}"]`); if (again) again.focus({ preventScroll: true }); }
+    return;
+  }
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const d = el.dataset;
+  switch (d.act) {
+    case 'move': move(d.svc, d.to, `#picked [data-to="${d.to}"]`); break;
+    case 'specs': { const k = 'specs' + d.node.toUpperCase(); state.ui[k] = !state.ui[k]; changed(); $(`[data-act="specs"][data-node="${d.node}"]`).focus(); break; }
+    case 'usb': state.usb.on = d.node; changed(`The USB drive is now plugged into ${host(d.node)}.`); { const b = $(`#usb-seg [data-node="${d.node}"]`); if (b) b.focus(); } break;
+    case 'suggest': { const r = suggest(false); picked = null; changed(`Applied. Heavy work goes to ${host(r.strong)}, small always-on services to ${host(r.weak)}. Check the list below.`); break; }
+    case 'reset':
+      if (Date.now() - resetArmed < 4000) {
+        const done = state.done; state = defaults(); state.done = done; suggest(true); picked = null; resetArmed = 0;
+        el.textContent = 'Start over'; changed('Specs and layout are back to my starting guesses. Your ticked steps are kept.');
+      } else { resetArmed = Date.now(); el.textContent = 'Press again to reset'; setTimeout(() => { el.textContent = 'Start over'; }, 4000); }
+      break;
+    case 'fix': { const c = currentChecks[Number(d.i)]; if (c && c.fix) { c.fix(); changed('Fixed. The checks have been run again.'); } break; }
+    case 'copy': {
+      const pre = el.closest('.codeblock').querySelector('pre');
+      const ok = await copyText(pre.textContent);
+      el.textContent = ok ? 'Copied' : 'Select and copy';
+      if (!ok) { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+      setTimeout(() => { el.textContent = 'Copy'; }, 1800);
+      break;
+    }
+    case 'toggle-step': { const body = $('#body-' + d.step); openSteps[d.step] = body.hidden; renderSteps(); break; }
+    case 'cat': state.ui.cat = d.cat; changed(); { const b = $(`#addon-filters [data-cat="${d.cat}"]`); if (b) b.focus(); } break;
+    case 'addon': {
+      const id = d.svc, was = on(id) !== 'off';
+      state.place[id] = was ? 'off' : bestNodeFor(id);
+      changed();
+      const b = $(`#addons [data-svc="${id}"]`); if (b) b.focus();
+      break;
+    }
+    case 'copy-md': { const ok = await copyText(planMarkdown()); $('#md-status').textContent = ok ? 'Copied the plan to the clipboard.' : 'Copying is blocked in this view.'; break; }
+    case 'save-md':
+      if (!downloads) break;
+      try { await downloads.save({ filename: 'homelab-plan.md', data: planMarkdown() }); $('#md-status').textContent = 'Saved the plan.'; }
+      catch (err) { $('#md-status').textContent = err && err.code === 'declined' ? '' : 'Saving isn’t available here. Use the copy button instead.'; }
+      break;
+  }
+});
+document.addEventListener('click', e => {
+  const tab = e.target.closest('[role="tab"]');
+  if (!tab) return;
+  state.ui[tab.closest('.tabs').dataset.tabs] = tab.dataset.tab;
+  renderTabs(); save();
+});
+document.addEventListener('keydown', e => {
+  const tab = e.target.closest && e.target.closest('[role="tab"]');
+  if (!tab || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+  const tabs = $$('[role="tab"]', tab.parentElement), i = tabs.indexOf(tab);
+  const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+  state.ui[tab.closest('.tabs').dataset.tabs] = next.dataset.tab;
+  renderTabs(); save(); next.focus(); e.preventDefault();
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.bind) {
+    let v = t.type === 'checkbox' ? t.checked : t.type === 'number' ? (t.value === '' ? 0 : Math.max(0, Number(t.value) || 0)) : t.value;
+    setP(t.dataset.bind, v);
+    normalize(); changed();
+  } else if (t.dataset.ram) {
+    if (t.value === '') delete state.ram[t.dataset.ram]; else state.ram[t.dataset.ram] = Math.max(0, Number(t.value) || 0);
+    renderBoard(); renderChecks(); renderDynamic(); save();
+  } else if (t.dataset.step) {
+    if (t.checked) state.done[t.dataset.step] = 1; else delete state.done[t.dataset.step];
+    delete openSteps[t.dataset.step];
+    renderSteps(); renderDynamic(); save();
+    const again = $(`input[data-step="${t.dataset.step}"]`); if (again) again.focus();
+  }
+});
+/* drag and drop for pointer users; the buttons above do the same job everywhere else */
+const mat = $('#mat');
+mat.addEventListener('dragstart', e => { const t = e.target.closest && e.target.closest('.tape[data-svc]'); if (t) { e.dataTransfer.setData('text/plain', t.dataset.svc); e.dataTransfer.effectAllowed = 'move'; } });
+mat.addEventListener('dragover', e => { const z = e.target.closest && e.target.closest('[data-drop]'); if (z) { e.preventDefault(); z.classList.add('over'); } });
+mat.addEventListener('dragleave', e => { const z = e.target.closest && e.target.closest('[data-drop]'); if (z && !z.contains(e.relatedTarget)) z.classList.remove('over'); });
+mat.addEventListener('drop', e => {
+  const z = e.target.closest && e.target.closest('[data-drop]');
+  $$('.over', mat).forEach(x => x.classList.remove('over'));
+  if (!z) return;
+  e.preventDefault();
+  move(e.dataTransfer.getData('text/plain'), z.dataset.drop);
+});
+
+/* ---------------- routing ---------------- */
+function route(initial) {
+  let id = (location.hash || '').slice(1);
+  if (!PHASES.some(p => p.id === id)) id = 'plan';
+  view = id;
+  $$('.view').forEach(v => { v.hidden = v.dataset.view !== id; });
+  renderNav();
+  const cur = $('#nav a[aria-current="page"]'), strip = $('#nav');
+  if (cur && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = cur.offsetLeft - (strip.clientWidth - cur.offsetWidth) / 2;
+  if (!initial) {
+    window.scrollTo(0, 0);
+    const h1 = $(`.view[data-view="${id}"] h1`);
+    if (h1) { h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); }
+  }
+}
+window.addEventListener('hashchange', () => route(false));
+
+/* ---------------- start ---------------- */
+loadLocal();
+if (!hadLocal) suggest(true);
+buildSpecs('a'); buildSpecs('b');
+buildCode(); buildTokens(); buildSteps();
+renderAll(); setSync(); route(true);
+initCloud(); initDownloads();
+})();
+</script>
+</body>
+</html>
